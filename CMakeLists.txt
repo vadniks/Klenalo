@@ -17,7 +17,7 @@ if(NOT CMAKE_C_COMPILER_ID STREQUAL "Clang")
 endif()
 
 link_libraries(
-    c m pthread atomic sodium # gtest or cmocka, ini-files-reader-writer, compression
+    c libsodium.a # gtest or cmocka, ini-files-reader-writer, compression
 )
 
 add_compile_options(
