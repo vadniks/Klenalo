@@ -37,20 +37,20 @@ typedef vec32ub CryptoKey;
 void cryptoInit();
 void cryptoQuit();
 
-void cryptoZeroMemory(void* memory, int size);
+void cryptoZeroMemory(void* restrict memory, int size);
 
 // signature
 
 typedef vec64ub CryptoSignature;
 
-void cryptoSignKeypair(CryptoKey* publicKey, CryptoKey* secretKey);
-void cryptoSign(CryptoSignature* signature, const void* data, int dataSize, const CryptoKey* publicKey, const CryptoKey* secretKey);
-bool cryptoSignVerify(const CryptoSignature* signature, const void* data, int dataSize, const CryptoKey* publicKey);
+void cryptoSignKeypair(CryptoKey* restrict publicKey, CryptoKey* restrict secretKey);
+void cryptoSign(CryptoSignature* restrict signature, const void* restrict data, int dataSize, const CryptoKey* restrict publicKey, const CryptoKey* restrict secretKey);
+bool cryptoSignVerify(const CryptoSignature* restrict signature, const void* restrict data, int dataSize, const CryptoKey* restrict publicKey);
 
 // key exchange
 
-void cryptoKeypair(CryptoKey* publicKey, CryptoKey* secretKey);
-bool cryptoKeyExchange(CryptoKey* key, const CryptoKey* publicKey, const CryptoKey* secretKey);
+void cryptoKeypair(CryptoKey* restrict publicKey, CryptoKey* restrict secretKey);
+bool cryptoKeyExchange(CryptoKey* restrict key, const CryptoKey* restrict publicKey, const CryptoKey* restrict secretKey);
 
 // key expansion
 
@@ -60,7 +60,7 @@ typedef struct xpacked {
     CryptoKey sendKey, receiveKey;
 } CryptoExpandedKey;
 
-void cryptoExpandKey(CryptoExpandedKey* expanded, const CryptoKey* key, const CryptoKeyContext* context);
+void cryptoExpandKey(CryptoExpandedKey* restrict expanded, const CryptoKey* restrict key, const CryptoKeyContext* restrict context);
 
 // public anonymous encryption (sealing)
 /*

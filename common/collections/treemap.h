@@ -8,18 +8,18 @@
 
 // Red-Black Tree (self-balancing binary search tree), only works with non-null and unique values
 
-typedef struct _Treemap Treemap;
-typedef struct _TreemapIterator TreemapIterator;
+typedef struct Treemap Treemap;
+typedef struct TreemapIterator TreemapIterator;
 
 Treemap* treemapCreate(Deallocator nullable deallocator);
-int treemapCount(const Treemap* map);
-int treemapIteratorSize(const Treemap* map);
-void treemapInsert(Treemap* map, int key, void* value);
-void* nullable treemapSearchKey(const Treemap* map, int key);
-void* nullable treemapSearchMinOrMax(const Treemap* map, bool minOrMax, int* nullable key);
-void treemapDelete(Treemap* map, int key);
-void treemapIterateBegin(Treemap* map, TreemapIterator* iterator);
+int treemapCount(const Treemap* restrict map);
+int treemapIteratorSize(const Treemap* restrict map);
+void treemapInsert(Treemap* restrict map, int key, void* restrict value);
+void* nullable treemapSearchKey(const Treemap* restrict map, int key);
+void* nullable treemapSearchMinOrMax(const Treemap* restrict map, bool minOrMax, int* nullable restrict key);
+void treemapDelete(Treemap* restrict map, int key);
+void treemapIterateBegin(Treemap* restrict map, TreemapIterator* restrict iterator);
 #define treemapIterateBegin(x, y) treemapIterateBegin(x, (y = xalloca2(treemapIteratorSize(x))))
-void* nullable treemapIterate(TreemapIterator* iterator); // assumed readonly - don't do any write operations while iterating, iteration involves mutex read-locking
-void treemapIterateEnd(TreemapIterator* iterator);
-void treemapDestroy(Treemap* map);
+void* nullable treemapIterate(TreemapIterator* restrict iterator); // assumed readonly - don't do any write operations while iterating, iteration involves mutex read-locking
+void treemapIterateEnd(TreemapIterator* restrict iterator);
+void treemapDestroy(Treemap* restrict map);

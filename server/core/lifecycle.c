@@ -13,7 +13,7 @@
 
 typedef struct {
     const LifecycleAsyncActionFunction function;
-    void* nullable const parameter;
+    void* nullable restrict const parameter;
 } AsyncAction;
 
 static constexpr int UPDATE_PERIOD = 1000 / 60; // floorf(1000.0f / 60.0f)
@@ -22,7 +22,7 @@ static bool gInitialized = false;
 static bool gRunning = false;
 static int gTicker = 0;
 
-static typed(Deque*, AsyncAction*) nullable gActionsQueue = nullptr;
+static typed(Deque* restrict, AsyncAction* restrict) nullable gActionsQueue = nullptr;
 
 static void signalHandler(const int signal) {
     assert(signal == SIGINT || signal == SIGTERM);
@@ -56,10 +56,10 @@ static void delayThread(const unsigned startMillis) {
         xsleep(UPDATE_PERIOD - differenceMillis);
 }
 
-void lifecycleRunDeferred(const LifecycleAsyncActionFunction function, void* nullable const parameter) {
+void lifecycleRunDeferred(const LifecycleAsyncActionFunction function, void* restrict nullable const parameter) {
     assert(gInitialized);
 
-    AsyncAction* const action = malloc(sizeof *action);
+    AsyncAction* restrict const action = malloc(sizeof *action);
     assignToStructWithConsts(action, function, parameter)
 
     dequeQueuePush(gActionsQueue, action);
@@ -83,7 +83,7 @@ void lifecycleLoop() {
     gRunning = true;
 
     unsigned startMillis;
-    AsyncAction* action;
+    AsyncAction* restrict action;
 
     while (gRunning) {
         assert(startMillis = (unsigned) currentTimeMillis());

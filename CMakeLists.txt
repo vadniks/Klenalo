@@ -17,7 +17,7 @@ if(NOT CMAKE_C_COMPILER_ID STREQUAL "Clang")
 endif()
 
 link_libraries(
-    c libsodium.a # gtest or cmocka, ini-files-reader-writer, compression
+    libsodium.a # gtest or cmocka, ini-files-reader-writer, compression
 )
 
 add_compile_options(
@@ -56,7 +56,8 @@ add_compile_options(
     -O3
     -mabi=sysv
     -m64
-    -march=x86-64
+    -march=x86-64-v3 # or alderlake/raptorlake/meteorlake/gracemont - as those fuckers don't support avx512 we cannot use amd's counterparts
+    -mtune=generic # -mvpclmulqdq # optionally -mavxvnni -mgfni
     -mno-red-zone
     -mpopcnt
     -mfma
@@ -67,7 +68,7 @@ add_compile_options(
 #    -fopenmp-simd
 #    -cl-ext=cl_khr_fp16
 #    -msha
-#    -maes
+#    -mvaes
     -ffast-math
     -fsemantic-interposition
 #    -fno-omit-frame-pointer
@@ -133,6 +134,7 @@ add_compile_options(
     -Werror=int-conversion
     -fstrict-flex-arrays=3
     -fwrapv
+    -fwrapv-pointer
     -ftrapv
     # Suppressions and Extensions (Keep these for compatibility with specific libraries/codebases)
     -Wno-nullability-extension

@@ -8,21 +8,21 @@
 
 // Linear vector (dynamically resizable array), queue and stack operations support [deprecated], only works with non-null values
 
-typedef struct _Vector Vector;
+typedef struct Vector Vector;
 
 Vector* vectorCreate(Deallocator nullable deallocator);
-Vector* nullable vectorCopy(const Vector* old, Duplicator nullable duplicator);
-void vectorAddBack(Vector* vector, void* value); // vectorAdd, stackPush
-[[deprecated]] void vectorAddFront(Vector* vector, void* value); // queuePush
-void* nullable vectorGet(const Vector* vector, int index);
-void vectorSwap(const Vector* vector, int index1, int index2); // swap places items with corresponding indexes - first goes to second's position and v.v.
-[[deprecated]] void* nullable vectorPopFirst(Vector* vector); // queuePop // TODO: rename to remove(First|Last)
-[[deprecated]] void* nullable vectorPopLast(Vector* vector); // stackPop
-void vectorRemove(Vector* vector, int index); // don't use in a loop - ConcurrentModificationException - or each iteration adjust loop counter
-[[deprecated]] void* nullable vectorPeekFirst(const Vector* vector); // queuePeek
-[[deprecated]] void* nullable vectorPeekLast(const Vector* vector); // stackPeek
-int vectorSize(const Vector* vector);
-void* nullable vectorBinarySearch(const Vector* vector, const void* key, Comparator comparator);
-void vectorQSort(Vector* vector, Comparator comparator);
-void vectorClear(Vector* vector);
-void vectorDestroy(Vector* vector);
+Vector* nullable vectorCopy(const Vector* restrict old, Duplicator nullable duplicator);
+void vectorAddBack(Vector* restrict vector, void* restrict value); // vectorAdd, stackPush
+[[deprecated]] void vectorAddFront(Vector* restrict vector, void* restrict value); // queuePush
+void* nullable vectorGet(const Vector* restrict vector, int index);
+void vectorSwap(const Vector* restrict vector, int index1, int index2); // swap places items with corresponding indexes - first goes to second's position and v.v.
+[[deprecated]] void* nullable vectorPopFirst(Vector* restrict vector); // queuePop // TODO: rename to remove(First|Last)
+[[deprecated]] void* nullable vectorPopLast(Vector* restrict vector); // stackPop
+void vectorRemove(Vector* restrict vector, int index); // don't use in a loop - ConcurrentModificationException - or each iteration adjust loop counter
+[[deprecated]] void* nullable vectorPeekFirst(const Vector* restrict vector); // queuePeek
+[[deprecated]] void* nullable vectorPeekLast(const Vector* restrict vector); // stackPeek
+int vectorSize(const Vector* restrict vector);
+void* nullable vectorBinarySearch(const Vector* restrict vector, const void* restrict key, Comparator comparator);
+void vectorQSort(Vector* restrict vector, Comparator comparator);
+void vectorClear(Vector* restrict vector);
+void vectorDestroy(Vector* restrict vector);

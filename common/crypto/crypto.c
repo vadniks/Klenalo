@@ -50,24 +50,24 @@ void cryptoQuit(void) {
     credentialsQuit();
 }
 
-void cryptoZeroMemory(void* const memory, const int size) {
+void cryptoZeroMemory(void* restrict const memory, const int size) {
     sodium_memzero(memory, size);
 }
 
-void cryptoSignKeypair(CryptoKey* const publicKey, CryptoKey* const secretKey) {
+void cryptoSignKeypair(CryptoKey* restrict const publicKey, CryptoKey* restrict const secretKey) {
     assert(gInitialized);
     byte sk[SIGN_SECRET_KEY_SIZE];
-    assert(!crypto_sign_keypair((void*) publicKey, sk));
+    assert(!crypto_sign_keypair((void* restrict) publicKey, sk));
     memcpy(secretKey, sk, CRYPTO_KEY_SIZE);
     cryptoZeroMemory(sk, SIGN_SECRET_KEY_SIZE);
 }
 
 void cryptoSign(
-    CryptoSignature* const signature,
-    const void* const data,
+    CryptoSignature* restrict const signature,
+    const void* restrict const data,
     const int dataSize,
-    const CryptoKey* const publicKey,
-    const CryptoKey* const secretKey
+    const CryptoKey* restrict const publicKey,
+    const CryptoKey* restrict const secretKey
 ) {
     assert(gInitialized && dataSize > 0);
 
@@ -76,7 +76,7 @@ void cryptoSign(
     memcpy(sk + CRYPTO_KEY_SIZE, publicKey, CRYPTO_KEY_SIZE);
 
     assert(!crypto_sign_detached(
-        (void*) signature,
+        (void* restrict) signature,
         nullptr,
         data,
         dataSize,
@@ -85,28 +85,28 @@ void cryptoSign(
     cryptoZeroMemory(sk, SIGN_SECRET_KEY_SIZE);
 }
 
-bool cryptoSignVerify(const CryptoSignature* const signature, const void* const data, const int dataSize, const CryptoKey* const publicKey) {
+bool cryptoSignVerify(const CryptoSignature* restrict const signature, const void* restrict const data, const int dataSize, const CryptoKey* restrict const publicKey) {
     assert(gInitialized && dataSize > 0);
 
     return !crypto_sign_verify_detached(
-        (const void*) signature,
+        (const void* restrict) signature,
         data,
         dataSize,
-        (const void*) publicKey
+        (const void* restrict) publicKey
     );
 }
 
-void cryptoKeypair(CryptoKey* const publicKey, CryptoKey* const secretKey) {
+void cryptoKeypair(CryptoKey* restrict const publicKey, CryptoKey* restrict const secretKey) {
     assert(gInitialized);
-    assert(!crypto_kx_keypair((void*) publicKey, (void*) secretKey));
+    assert(!crypto_kx_keypair((void* restrict) publicKey, (void* restrict) secretKey));
 }
 
-bool cryptoKeyExchange(CryptoKey* const key, const CryptoKey* const publicKey, const CryptoKey* const secretKey) {
-    return !crypto_box_beforenm((void*) key, (const void*) publicKey, (const void*) secretKey);
+bool cryptoKeyExchange(CryptoKey* restrict const key, const CryptoKey* restrict const publicKey, const CryptoKey* restrict const secretKey) {
+    return !crypto_box_beforenm((void* restrict) key, (const void* restrict) publicKey, (const void* restrict) secretKey);
 }
 
-void cryptoExpandKey(CryptoExpandedKey* const expanded, const CryptoKey* const key, const CryptoKeyContext* const context) {
-    assert(!crypto_kdf_hkdf_sha256_expand((void*) expanded, sizeof *expanded, (const void*) context, sizeof *context, (const void*) key));
+void cryptoExpandKey(CryptoExpandedKey* restrict const expanded, const CryptoKey* restrict const key, const CryptoKeyContext* restrict const context) {
+    assert(!crypto_kdf_hkdf_sha256_expand((void* restrict) expanded, sizeof *expanded, (const void* restrict) context, sizeof *context, (const void* restrict) key));
 }
 
 /*

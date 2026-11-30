@@ -55,8 +55,8 @@ static int gInquirerSocket = 0; // pings
 static struct in6_addr gHostAddress = {};
 static unsigned gInterfaceIndex = 0;
 static CryptoKey gListenerPublicKey, glistenerSecretKey, gInquirerPublicKey, gInquirerSecretKey; // TODO: temp
-static typed(Deque*, *) gDeferredPongPacketsQueue = nullptr;
-// static typed(Treemap*, int, DiscoveredNode*) gDiscoveredNodesMap = nullptr;
+static typed(Deque* restrict, DeferredPongPacket* restrict) gDeferredPongPacketsQueue = nullptr;
+// static typed(Treemap* restrict, int, DiscoveredNode* restrict) gDiscoveredNodesMap = nullptr;
 
 static typed(Vector*, Interface*) queryInterfaces();
 static void createListener();
@@ -66,8 +66,8 @@ void discoveryInit() {
     assert(!gInitialized && networkInitialized());
     gInitialized = true;
 
-    Vector* const interfaces = queryInterfaces();
-    const Interface* const interface = vectorGet(interfaces, 0);
+    Vector* restrict const interfaces = queryInterfaces();
+    const Interface* restrict const interface = vectorGet(interfaces, 0);
     const Address host = {interface->linkLocalAddress, interface->index};
     vectorDestroy(interfaces);
 
@@ -84,27 +84,27 @@ void discoveryInit() {
 }
 
 static typed(Vector*, Interface*) queryInterfaces() {
-    struct ifaddrs* addrs;
-    assert(!getifaddrs(&addrs));
+    struct ifaddrs* restrict addrs;
+    assert(!getifaddrs((void* restrict) &addrs));
 
-    typed(Treemap*, Interface*) const interfacesMap = treemapCreate(nullptr);
+    typed(Treemap* restrict, Interface* restrict) const interfacesMap = treemapCreate(nullptr);
 
-    for (const struct ifaddrs* ifa = addrs; ifa; ifa = ifa->ifa_next) {
+    for (const struct ifaddrs* restrict ifa = addrs; ifa; ifa = ifa->ifa_next) {
         if (!(ifa->ifa_flags & IFF_UP) ||
             !(ifa->ifa_flags & IFF_RUNNING) ||
             ifa->ifa_flags & IFF_LOOPBACK) continue;
 
-        const struct sockaddr* const interfaceAddress = ifa->ifa_addr;
+        const struct sockaddr* restrict const interfaceAddress = ifa->ifa_addr;
 
         if (interfaceAddress->sa_family == AF_PACKET) {
-            Interface* const interface = malloc(sizeof *interface);
+            Interface* restrict const interface = malloc(sizeof *interface);
             strncpy(interface->name, ifa->ifa_name, sizeof interface->name);
             interface->index = if_nametoindex(interface->name);
             interface->mask = 0;
 
             treemapInsert(interfacesMap, hashValue(interface->name, sizeof interface->name), interface);
         } else if (interfaceAddress->sa_family == AF_INET6) {
-            Interface* const interface = treemapSearchKey(interfacesMap, hashValue(ifa->ifa_name, sizeof interface->name));
+            Interface* restrict const interface = treemapSearchKey(interfacesMap, hashValue(ifa->ifa_name, sizeof interface->name));
 
             const struct in6_addr addr = asSockaddrIn6(ifa->ifa_addr)->sin6_addr;
             const struct in6_addr netmask = asSockaddrIn6(ifa->ifa_netmask)->sin6_addr;
@@ -120,11 +120,11 @@ static typed(Vector*, Interface*) queryInterfaces() {
     }
     freeifaddrs(addrs);
 
-    typed(Vector*, Interface*) const interfacesVector = vectorCreate(free);
+    typed(Vector* restrict, Interface* restrict) const interfacesVector = vectorCreate(free);
 
-    TreemapIterator* iterator;
+    TreemapIterator* restrict iterator;
     treemapIterateBegin(interfacesMap, iterator);
-    Interface* interface;
+    Interface* restrict interface;
     while ((interface = treemapIterate(iterator)))
         vectorAddBack(interfacesVector, interface);
     treemapIterateEnd(iterator);
@@ -144,7 +144,7 @@ static void createListener() {
         in6addr_any,
         gInterfaceIndex
     };
-    assert(!bind(gListenerSocket, (const struct sockaddr*) &addr, sizeof addr));
+    assert(!bind(gListenerSocket, (const struct sockaddr* restrict) &addr, sizeof addr));
 
     const struct ipv6_mreq request = {MULTICAST_ADDR, gInterfaceIndex};
     assert(!setsockopt(gListenerSocket, IPPROTO_IPV6, IPV6_JOIN_GROUP, &request, sizeof request));
@@ -161,19 +161,19 @@ static void createInquirer() {
         MULTICAST_ADDR,
         gInterfaceIndex
     };
-    assert(!bind(gInquirerSocket, (const struct sockaddr*) &addr, sizeof addr));
+    assert(!bind(gInquirerSocket, (const struct sockaddr* restrict) &addr, sizeof addr));
 }
 
-static bool isLoopback(const struct in6_addr* const addr) {
+static bool isLoopback(const struct in6_addr* restrict const addr) {
     const struct in6_addr loopback = {.__in6_u.__u6_addr32 = {0, 0, 0, bswap(1)}};
     return equals(addr, &loopback, sizeof loopback);
 }
 
-static bool isThisHost(const struct in6_addr* const addr) {
+static bool isThisHost(const struct in6_addr* restrict const addr) {
     return equals(&gHostAddress, addr, sizeof gHostAddress);
 }
 
-static void processIncomingPing(const struct sockaddr_in6* const addr, const PingPongPacket* const pingPacket) {
+static void processIncomingPing(const struct sockaddr_in6* restrict const addr, const PingPongPacket* restrict const pingPacket) {
     printf("process ping %hu ", addr->sin6_port); printMemory(&addr->sin6_addr, sizeof(struct in6_addr), PRINT_MEMORY_MODE_IPV6, true);
     assert(addr->sin6_scope_id == gInterfaceIndex);
 
@@ -185,7 +185,7 @@ static void processIncomingPing(const struct sockaddr_in6* const addr, const Pin
     assert(verified);
 
     if (verified) {
-        DeferredPongPacket* const deferred = malloc(sizeof *deferred);
+        DeferredPongPacket* restrict const deferred = malloc(sizeof *deferred);
         deferred->packet = (PingPongPacket) {{PONG_PACKET_MAGIC, PROGRAM_VERSION, gListenerPublicKey}, {}};
         cryptoSign(&deferred->packet.signature, &deferred->packet, sizeof(PingPongPacketPayload), &globalPublicKey, &globalSecretKey);
         deferred->address = addr->sin6_addr;
@@ -196,7 +196,7 @@ static void processIncomingPing(const struct sockaddr_in6* const addr, const Pin
     cryptoZeroMemory(&globalSecretKey, sizeof globalSecretKey);
 }
 
-static void processIncomingPong(const struct sockaddr_in6* const addr, const PingPongPacket* const packet) {
+static void processIncomingPong(const struct sockaddr_in6* restrict const addr, const PingPongPacket* restrict const packet) {
     printf("process pong %hu ", addr->sin6_port); printMemory(&addr->sin6_addr, sizeof(struct in6_addr), PRINT_MEMORY_MODE_IPV6, false);
 
     CryptoKey connectionKey;
@@ -225,14 +225,14 @@ void discoveryListen() {
          struct sockaddr_in6 addr;
          memset(&addr, 0xff, sizeof addr);
          unsigned socklen = sizeof addr;
-         readSize = (int) recvfrom(gListenerSocket, buffer, sizeof buffer, 0, (struct sockaddr*) &addr, &socklen);
+         readSize = (int) recvfrom(gListenerSocket, buffer, sizeof buffer, 0, (struct sockaddr* restrict) &addr, &socklen);
 
          if (readSize < 0 && errno == EWOULDBLOCK) break; // EWOULDBLOCK = EAGAIN
          else if (readSize < 0) assert(false);
          else if (readSize == 0 || addr.sin6_family != AF_INET6) continue;
 
          if (readSize == sizeof(PingPongPacket) && !isLoopback(&addr.sin6_addr) && !isThisHost(&addr.sin6_addr)) {
-             const auto* const packet = (PingPongPacket*) buffer;
+             const auto* restrict const packet = (PingPongPacket* restrict) buffer;
              switch (packet->magic) {
                  case PING_PACKET_MAGIC: processIncomingPing(&addr, packet); break;
                  case PONG_PACKET_MAGIC: processIncomingPong(&addr, packet); break;
@@ -263,7 +263,7 @@ void discoveryPing() {
         &packet,
         sizeof packet,
         0,
-        (struct sockaddr*) &(struct sockaddr_in6) {
+        (struct sockaddr* restrict) &(struct sockaddr_in6) {
             AF_INET6,
             bswap((ushort) LISTENING_PORT),
             0,
@@ -280,14 +280,14 @@ void discoveryPong() {
     assert(gInitialized && networkInitialized());
 
     while (dequeQueuePeek(gDeferredPongPacketsQueue)) {
-        DeferredPongPacket* const deferred = dequeQueuePop(gDeferredPongPacketsQueue, false);
+        DeferredPongPacket* restrict const deferred = dequeQueuePop(gDeferredPongPacketsQueue, false);
 
         assert(sendto(
             gInquirerSocket,
             &deferred->packet,
             sizeof(PingPongPacket),
             0,
-            (struct sockaddr*) &(struct sockaddr_in6) {
+            (struct sockaddr* restrict) &(struct sockaddr_in6) {
                 AF_INET6,
                 bswap((ushort) LISTENING_PORT),
                 0,

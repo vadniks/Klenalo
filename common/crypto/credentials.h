@@ -9,5 +9,5 @@
 // Planned to be using systemd-creds
 
 void credentialsInit();
-void credentialsGlobalSignKey(CryptoKey* nullable key, bool publicOrSecret); // null to zero out buffers
+void credentialsGlobalSignKey(CryptoKey* nullable restrict key, bool publicOrSecret); // null to zero out buffers
 void credentialsQuit();

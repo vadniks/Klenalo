@@ -67,7 +67,7 @@ typedef unsigned long ufast64;
 #define assignToStructWithConsts(x, ...) { \
     struct _S {byte _[sizeof(typeof(*x))];}; \
     staticAssert(sizeof(struct _S) == sizeof(typeof(*x))); \
-    *((struct _S*) x) = *(struct _S*) &(typeof(*x)) {__VA_ARGS__}; \
+    *((struct _S* restrict) x) = *(struct _S* restrict) &(typeof(*x)) {__VA_ARGS__}; \
 } // struct __ANY_STRUCT_TYPE_* const var = xmalloc(sizeof *var); if that struct contains const qualified fields; x is var (pointer to that struct)
 
 staticAssert(sizeof(char) == 1 & sizeof(bool) == 1 & sizeof(short) == 2 & sizeof(int) == 4 & sizeof(long) == 8 & sizeof(long long) == 8 & sizeof(void*) == 8);
@@ -85,7 +85,7 @@ typedef enum : int /* not char for compatibility with stdlib's bsearch and qsort
     COMPARED_GREATER = 1
 } Compared;
 
-typedef Compared (* Comparator)(const void*, const void*); // a=first < b=second : negative, a = b : zero, a > b : positive; the parameters are actually meant to be void** - they're pointers to the values (which are pointers to smth too), left as single pointers for compatibility standard library; the first argument is always a pointer to the next value in the container (iterated) and the second one is the value supplied as the key (use &(<arg>) to put a pointer to it)
+typedef Compared (* Comparator)(const void* restrict, const void* restrict); // a=first < b=second : negative, a = b : zero, a > b : positive; the parameters are actually meant to be void** - they're pointers to the values (which are pointers to smth too), left as single pointers for compatibility standard library; the first argument is always a pointer to the next value in the container (iterated) and the second one is the value supplied as the key (use &(<arg>) to put a pointer to it)
 
 void syslog(int priority, const char* format, ...); // NOLINT(*-redundant-declaration, *-inconsistent-declaration-parameter-name)
 #define log(x, y) syslog(7, x, y) // LOG_DEBUG
@@ -100,14 +100,12 @@ typedef enum {
     PRINT_MEMORY_MODE_IPV6,
     PRINT_MEMORY_MODE_TRY_STR_HEX_FALLBACK
 } PrintMemoryMode;
-void printMemory(const void* memory, int size, PrintMemoryMode mode, bool newline);
+void printMemory(const void* restrict memory, int size, PrintMemoryMode mode, bool newline);
 
-int hashValue(const void* value, int size); // fast collision-resistant general purpose hash function (xxhash32)
+int hashValue(const void* restrict value, int size); // fast collision-resistant general purpose hash function (xxhash32)
 inline int hashPrimitive(const long value) { return hashValue(&value, sizeof(value)); } // byte/char, (u)short, (u)int cast to long automatically (compiler just takes lower bytes registers of the main 8 bytes register)
 
 ulong currentTimeMillis();
-
-// TODO: put restrict everywhere where applicable
 
 int printf(const char* restrict format, ...);
 int puts(const char* s);
@@ -141,7 +139,7 @@ typedef byte vec64ub [[gnu::vector_size(64), gnu::aligned(1)]]; // duotrigintawo
 bool compareXmmVectors(vec16uq vec1, vec16uq vec2);
 
 void runPeriodically(
-    ulong* lastRunMillis,
+    ulong* restrict lastRunMillis,
     int periodMillis,
     void (* action)(void)
 );

@@ -11,31 +11,31 @@ typedef enum : byte {
 
 typedef struct Node {
     const int key;
-    void* const value;
+    void* restrict const value;
     struct Node
-        * nullable left, // or could have used NIL instead - nonullable stub node to avoid numerous null checks
-        * nullable parent,
-        * nullable right;
+        * nullable restrict left, // or could have used NIL instead - nonullable stub node to avoid numerous null checks
+        * nullable restrict parent,
+        * nullable restrict right;
     Color color;
 } Node;
 
-struct _Treemap {
+struct Treemap {
     const Deallocator nullable deallocator;
-    Node* nullable root;
+    Node* restrict nullable root;
     int count;
     bool iterating;
 };
 
-struct _TreemapIterator {
-    Treemap* const map;
+struct TreemapIterator {
+    Treemap* restrict const map;
     int currentStackTop;
-    Node* nullable stack[];
+    Node* restrict nullable stack[];
 };
 
 static constexpr int MAX_SIZE = ~0u / 2u; // 0x7fffffff
 
 Treemap* treemapCreate(const Deallocator nullable deallocator) {
-    Treemap* const map = malloc(sizeof *map);
+    Treemap* restrict const map = malloc(sizeof *map);
     unconst(map->deallocator) = deallocator;
     map->root = nullptr;
     map->count = 0;
@@ -43,20 +43,20 @@ Treemap* treemapCreate(const Deallocator nullable deallocator) {
     return map;
 }
 
-int treemapCount(const Treemap* const map) {
+int treemapCount(const Treemap* restrict const map) {
     return map->count;
 }
 
-static int iteratorSize(const Treemap* const map) {
+static int iteratorSize(const Treemap* restrict const map) {
     return (int) sizeof(TreemapIterator) + (int) sizeof(Node*) * map->count;
 }
 
-int treemapIteratorSize(const Treemap* const map) {
+int treemapIteratorSize(const Treemap* restrict const map) {
     return iteratorSize(map);
 }
 
-static Node* nodeCreate(Treemap* const map, const int key, void* const value) {
-    Node* const node = malloc(sizeof *node);
+static Node* nodeCreate(Treemap* restrict const map, const int key, void* restrict const value) {
+    Node* restrict const node = malloc(sizeof *node);
 
     unconst(node->key) = key;
     unconst(node->value) = value;
@@ -68,7 +68,7 @@ static Node* nodeCreate(Treemap* const map, const int key, void* const value) {
     return node;
 }
 
-static void nodeDestroy(Treemap* const map, Node* nullable const node) {
+static void nodeDestroy(Treemap* restrict const map, Node* nullable restrict const node) {
     if (!node) return;
 
     assert(map->count >= 0);
@@ -78,42 +78,42 @@ static void nodeDestroy(Treemap* const map, Node* nullable const node) {
     free(node);
 }
 
-static Node* nullable parentOf(const Node* nullable const node) {
+static Node* nullable parentOf(const Node* restrict nullable const node) {
     return node ? node->parent : nullptr;
 }
 
-static Node* nullable leftOf(const Node* nullable const node) {
+static Node* nullable leftOf(const Node* restrict nullable const node) {
     return node ? node->left : nullptr;
 }
 
-static Node* nullable rightOf(const Node* nullable const node) {
+static Node* nullable rightOf(const Node* restrict nullable const node) {
     return node ? node->right : nullptr;
 }
 
-static void setParentOf(Node* nullable const node, Node* nullable const other) {
+static void setParentOf(Node* nullable restrict const node, Node* nullable restrict const other) {
     if (node) node->parent = other;
 }
 
-static void setLeftOf(Node* nullable const node, Node* nullable const other) {
+static void setLeftOf(Node* nullable restrict const node, Node* nullable restrict const other) {
     if (node) node->left = other;
 }
 
-static void setRightOf(Node* nullable const node, Node* nullable const other) {
+static void setRightOf(Node* nullable restrict const node, Node* nullable restrict const other) {
     if (node) node->right = other;
 }
 
-static Color colorOf(const Node* nullable const node) {
+static Color colorOf(const Node* nullable restrict const node) {
     return node ? node->color : COLOR_BLACK;
 }
 
-static void setColorOf(Node* nullable const node, const Color color) {
+static void setColorOf(Node* nullable restrict const node, const Color color) {
     if (node) node->color = color;
 }
 
-static void rotateLeft(Treemap* const map, Node* nullable const x) {
+static void rotateLeft(Treemap* restrict const map, Node* nullable restrict const x) {
     if (!x) return;
 
-    Node* const y = x->right;
+    Node* restrict const y = x->right;
     x->right = leftOf(y);
     if (leftOf(y)) y->left->parent = x;
 
@@ -126,10 +126,10 @@ static void rotateLeft(Treemap* const map, Node* nullable const x) {
     x->parent = y;
 }
 
-static void rotateRight(Treemap* const map, Node* nullable const y) {
+static void rotateRight(Treemap* restrict const map, Node* nullable restrict const y) {
     if (!y) return;
 
-    Node* const x = y->left;
+    Node* restrict const x = y->left;
     y->left = rightOf(x);
     if (rightOf(x)) x->right->parent = y;
 
@@ -142,7 +142,7 @@ static void rotateRight(Treemap* const map, Node* nullable const y) {
     y->parent = x;
 }
 
-static void insertFixup(Treemap* const map, Node* nullable z) {
+static void insertFixup(Treemap* restrict const map, Node* restrict nullable z) {
     if (!z) return;
     while (colorOf(parentOf(z)) == COLOR_RED) {
         if (parentOf(z) == leftOf(parentOf(parentOf(z)))) {
@@ -182,10 +182,10 @@ static void insertFixup(Treemap* const map, Node* nullable z) {
     map->root->color = COLOR_BLACK;
 }
 
-void treemapInsert(Treemap* const map, const int key, void* const value) {
+void treemapInsert(Treemap* restrict const map, const int key, void* restrict const value) {
     assert(map->count < MAX_SIZE && !map->iterating);
 
-    Node* x = map->root, * y = nullptr, * new = nodeCreate(map, key, value);
+    Node* restrict x = map->root, * restrict y = nullptr, * restrict new = nodeCreate(map, key, value);
 
     while (x) {
         y = x;
@@ -205,8 +205,8 @@ void treemapInsert(Treemap* const map, const int key, void* const value) {
     insertFixup(map, new);
 }
 
-static Node* nullable searchKey(const Treemap* const map, const int key) {
-    Node* node = map->root;
+static Node* nullable searchKey(const Treemap* restrict const map, const int key) {
+    Node* restrict node = map->root;
     while (node) {
         if (key < node->key) node = node->left;
         else if (key > node->key) node = node->right;
@@ -215,20 +215,20 @@ static Node* nullable searchKey(const Treemap* const map, const int key) {
     return nullptr;
 }
 
-void* nullable treemapSearchKey(const Treemap* const map, const int key) {
-    const Node* const node = searchKey(map, key);
+void* nullable treemapSearchKey(const Treemap* restrict const map, const int key) {
+    const Node* restrict const node = searchKey(map, key);
     return node ? node->value : nullptr;
 }
 
-static Node* nullable searchMinOrMax(Node* nullable node, const bool minOrMax) {
+static Node* nullable searchMinOrMax(Node* nullable restrict node, const bool minOrMax) {
     if (!node) return nullptr;
     while (minOrMax ? node->left : node->right)
         minOrMax ? (node = node->left) : (node = node->right);
     return node;
 }
 
-void* nullable treemapSearchMinOrMax(const Treemap* const map, const bool minOrMax, int* nullable const key) {
-    const Node* const node = searchMinOrMax(map->root, minOrMax);
+void* nullable treemapSearchMinOrMax(const Treemap* restrict const map, const bool minOrMax, int* nullable restrict const key) {
+    const Node* restrict const node = searchMinOrMax(map->root, minOrMax);
 
     if (node) {
         if (key) *key = node->key;
@@ -239,14 +239,14 @@ void* nullable treemapSearchMinOrMax(const Treemap* const map, const bool minOrM
     }
 }
 
-static void transplant(Treemap* const map, const Node* nullable const u, Node* nullable const v) {
+static void transplant(Treemap* restrict const map, const Node* restrict nullable const u, Node* restrict nullable const v) {
     if (!parentOf(u)) map->root = v;
     else if (u == leftOf(parentOf(u))) setLeftOf(parentOf(u), v);
     else setRightOf(parentOf(u), v);
     setParentOf(v, parentOf(u));
 }
 
-static void deleteFixup(Treemap* const map, Node* nullable x) {
+static void deleteFixup(Treemap* restrict const map, Node* restrict nullable x) {
     if (!x) return;
     while (x != map->root && colorOf(x) == COLOR_BLACK) {
         if (x == leftOf(parentOf(x))) {
@@ -302,14 +302,14 @@ static void deleteFixup(Treemap* const map, Node* nullable x) {
     setColorOf(x, COLOR_BLACK);
 }
 
-void treemapDelete(Treemap* const map, const int key) {
+void treemapDelete(Treemap* restrict const map, const int key) {
     assert(!map->iterating);
 
-    Node* const found = searchKey(map, key);
+    Node* restrict const found = searchKey(map, key);
     if (!found)
         return;
 
-    Node* y = found, * x;
+    Node* restrict y = found, * restrict x;
     Color color = y->color;
 
     if (!found->left) {
@@ -343,7 +343,7 @@ void treemapDelete(Treemap* const map, const int key) {
     nodeDestroy(map, found);
 }
 
-static void iteratePutLeftChildrenIntoStack(TreemapIterator* const iterator, Node* nullable node) {
+static void iteratePutLeftChildrenIntoStack(TreemapIterator* restrict const iterator, Node* nullable restrict node) {
     while (node) {
         assert(iterator->currentStackTop + 1 <= iterator->map->count);
         iterator->stack[++iterator->currentStackTop] = node;
@@ -351,12 +351,12 @@ static void iteratePutLeftChildrenIntoStack(TreemapIterator* const iterator, Nod
     }
 }
 
-static void clearIteratorStack(TreemapIterator* const iterator) {
-    memset(iterator->stack, 0, sizeof(Node*) * iterator->map->count);
+static void clearIteratorStack(TreemapIterator* restrict const iterator) {
+    memset((void* restrict) iterator->stack, 0, sizeof(Node*) * iterator->map->count);
 }
 
 #undef treemapIterateBegin
-void treemapIterateBegin(Treemap* const map, TreemapIterator* const iterator) {
+void treemapIterateBegin(Treemap* restrict const map, TreemapIterator* restrict const iterator) {
     assert(!map->iterating);
     map->iterating = true;
 
@@ -367,11 +367,11 @@ void treemapIterateBegin(Treemap* const map, TreemapIterator* const iterator) {
     iteratePutLeftChildrenIntoStack(iterator, map->root);
 }
 
-static Node* nullable iterate(TreemapIterator* const iterator) {
+static Node* nullable iterate(TreemapIterator* restrict const iterator) {
     assert(iterator->map->iterating);
     if (iterator->currentStackTop < 0) return nullptr;
 
-    Node* const node = iterator->stack[iterator->currentStackTop--];
+    Node* restrict const node = iterator->stack[iterator->currentStackTop--];
 
     if (rightOf(node))
         iteratePutLeftChildrenIntoStack(iterator, node->right);
@@ -379,12 +379,12 @@ static Node* nullable iterate(TreemapIterator* const iterator) {
     return node;
 }
 
-void* nullable treemapIterate(TreemapIterator* const iterator) {
-    const Node* const node = iterate(iterator);
+void* nullable treemapIterate(TreemapIterator* restrict const iterator) {
+    const Node* restrict const node = iterate(iterator);
     return node ? node->value : nullptr;
 }
 
-void treemapIterateEnd(TreemapIterator* const iterator) {
+void treemapIterateEnd(TreemapIterator* restrict const iterator) {
     assert(iterator->map->iterating);
     iterator->map->iterating = false;
 
@@ -392,13 +392,13 @@ void treemapIterateEnd(TreemapIterator* const iterator) {
     clearIteratorStack(iterator);
 }
 
-void treemapDestroy(Treemap* const map) {
+void treemapDestroy(Treemap* restrict const map) {
     assert(!map->iterating);
 
-    TreemapIterator* const iterator = xalloca2(iteratorSize(map));
+    TreemapIterator* restrict const iterator = xalloca2(iteratorSize(map));
     treemapIterateBegin(map, iterator);
 
-    Node* node;
+    Node* restrict node;
     while ((node = iterate(iterator)))
         nodeDestroy(map, node);
 

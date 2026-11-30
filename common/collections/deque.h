@@ -8,21 +8,21 @@
 
 // Doubly linked list, queue and stack, only works with non-null values
 
-typedef struct _Deque Deque;
+typedef struct Deque Deque;
 
 Deque* dequeCreate(Deallocator nullable deallocator); // if the deallocator isn't null then use it as free alternative, do nothing otherwise
-void dequePushBack(Deque* deque, void* value);
+void dequePushBack(Deque* restrict deque, void* restrict value);
 #define dequeStackPush dequePushBack
-void dequePushFront(Deque* deque, void* value);
+void dequePushFront(Deque* restrict deque, void* restrict value);
 #define dequeQueuePush dequePushFront
-int dequeSize(const Deque* deque);
-void* nullable dequePopFirst(Deque* deque, bool delete); // if delete then free the value and return null
+int dequeSize(const Deque* restrict deque);
+void* nullable dequePopFirst(Deque* restrict deque, bool delete); // if delete then free the value and return null
 #define dequeQueuePop dequePopFirst
-void* nullable dequePopLast(Deque* deque, bool delete);
+void* nullable dequePopLast(Deque* restrict deque, bool delete);
 #define dequeStackPop dequePopLast
-void* nullable dequePeekFirst(const Deque* deque);
+void* nullable dequePeekFirst(const Deque* restrict deque);
 #define dequeQueuePeek dequePeekFirst
-void* nullable dequePeekLast(const Deque* deque);
+void* nullable dequePeekLast(const Deque* restrict deque);
 #define dequeStackPeek dequePeekLast
-void dequeClear(Deque* deque);
-void dequeDestroy(Deque* deque);
+void dequeClear(Deque* restrict deque);
+void dequeDestroy(Deque* restrict deque);

@@ -24,8 +24,8 @@ int xrand(const int min, const int max) {
     return rand() % (max - min + 1) + min;
 }
 
-void printMemory(const void* const memory, const int size, const PrintMemoryMode mode, const bool newline) {
-    const char* format, * divider;
+void printMemory(const void* restrict const memory, const int size, const PrintMemoryMode mode, const bool newline) {
+    const char* restrict format, * restrict divider;
     bool tryStr = false;
     int wordSize = 1;
 
@@ -43,17 +43,17 @@ void printMemory(const void* const memory, const int size, const PrintMemoryMode
 
     if (tryStr) {
         for (int i = 0; i < size; i++) {
-            const byte bt = ((const byte*) memory)[i];
+            const byte bt = ((const byte* restrict) memory)[i];
             bt == ' ' || inRange('a', bt, 'z') || inRange('A', bt, 'Z') || inRange('0', bt, '9')
                 ? printf("\033[1;32m%c\033[0m", bt) : printf("%x", bt);
             if (i < size - 1) printf(" ");
         }
     } else
-        for (int i = 0; i < size; printf(format, ((const byte*) memory)[i++]), i < size && !(i % wordSize) ? printf("%s", divider) : 0) {}
+        for (int i = 0; i < size; printf(format, ((const byte* restrict) memory)[i++]), i < size && !(i % wordSize) ? printf("%s", divider) : 0) {}
     if (newline) printf("\n");
 }
 
-int hashValue(const void* const value, const int size) {
+int hashValue(const void* restrict const value, const int size) {
     unsigned XXH32(const void* input, ulong length, unsigned seed);
     return (int) XXH32(value, size, 0);
 }
@@ -70,7 +70,7 @@ bool compareXmmVectors(const vec16uq vec1, const vec16uq vec2) {
 }
 
 void runPeriodically(
-    ulong* const lastRunMillis,
+    ulong* restrict const lastRunMillis,
     const int periodMillis,
     void (* const action)(void)
 ) {

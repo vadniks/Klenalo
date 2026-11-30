@@ -6,10 +6,10 @@
 
 #include "../../common/defs.h"
 
-typedef void (* LifecycleAsyncActionFunction)(void* nullable);
+typedef void (* LifecycleAsyncActionFunction)(void* restrict nullable);
 
 void lifecycleInit();
 bool lifecycleInitialized();
-void lifecycleRunDeferred(LifecycleAsyncActionFunction function, void* nullable parameter);
+void lifecycleRunDeferred(LifecycleAsyncActionFunction function, void* restrict nullable parameter);
 void lifecycleLoop();
 void lifecycleQuit();

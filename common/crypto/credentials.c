@@ -10,7 +10,7 @@
 #include "credentials.h"
 
 static atomic bool gInitialized = false;
-static struct {char* data; unsigned size;} gCredentials = {nullptr, 0};
+static struct {char* restrict data; unsigned size;} gCredentials = {nullptr, 0};
 
 void credentialsInit() {
     assert(!gInitialized);
@@ -36,7 +36,7 @@ static byte asciiCharToHexDigit(const char c) {
     return result;
 }
 
-static void hexdumpToBytes(byte* const buffer, const int bufferSize, const char* const string) {
+static void hexdumpToBytes(byte* restrict const buffer, const int bufferSize, const char* restrict const string) {
     const int stringSize = bufferSize * 2;
     for (int i = 0; i < stringSize; i += 2) {
         const byte highHexDigit = asciiCharToHexDigit(string[i]);
@@ -45,13 +45,13 @@ static void hexdumpToBytes(byte* const buffer, const int bufferSize, const char*
     }
 }
 
-static void findHexdumpedValue(void* const buffer, const int size, const char* const key) {
-    const char* const position = strstr(gCredentials.data, key); // key=value, key=[chars], value=[bytes where each is represented by two hex digits ab=0xab]
+static void findHexdumpedValue(void* restrict const buffer, const int size, const char* restrict const key) {
+    const char* restrict const position = strstr(gCredentials.data, key); // key=value, key=[chars], value=[bytes where each is represented by two hex digits ab=0xab]
     assert(position);
     hexdumpToBytes(buffer, size, position + 1ul + strlen(key));
 }
 
-void credentialsGlobalSignKey(CryptoKey* nullable const key, const bool publicOrSecret) {
+void credentialsGlobalSignKey(CryptoKey* nullable restrict const key, const bool publicOrSecret) {
     static CryptoKey pk = {}, sk = {};
     static bool loadedPk = false, loadedSk = false;
 
@@ -71,9 +71,9 @@ void credentialsGlobalSignKey(CryptoKey* nullable const key, const bool publicOr
         return;
     }
 
-    void* buffer;
+    void* restrict buffer;
     int size;
-    const char* needle;
+    const char* restrict needle;
 
     if (publicOrSecret) {
         buffer = &pk;

@@ -5,60 +5,60 @@
 #include "deque.h"
 
 typedef struct Node {
-    struct Node* nullable prev, * nullable next;
-    void* value;
+    struct Node* nullable restrict prev, * nullable restrict next;
+    void* restrict value;
 } Node;
 
-struct _Deque {
+struct Deque {
     const Deallocator nullable deallocator;
-    Node* nullable head, * nullable tail;
+    Node* nullable restrict head, * nullable restrict tail;
     int count;
 };
 
 static constexpr int MAX_SIZE = ~0u / 2u; // 0x7fffffff
 
 Deque* dequeCreate(const Deallocator nullable deallocator) {
-    Deque* const deque = malloc(sizeof *deque);
+    Deque* restrict const deque = malloc(sizeof *deque);
     unconst(deque->deallocator) = deallocator;
     deque->head = nullptr;
     deque->tail = nullptr;
     return deque;
 }
 
-static void deallocateValue(const Deque* const deque, void* const value) {
+static void deallocateValue(const Deque* restrict const deque, void* restrict const value) {
     if (deque->deallocator) deque->deallocator(value);
 }
 
-static Node* nodeCreate(void* nullable const value) {
-    Node* const node = malloc(sizeof *node);
+static Node* nodeCreate(void* nullable restrict const value) {
+    Node* restrict const node = malloc(sizeof *node);
     node->prev = node->next = nullptr;
     node->value = value;
     return node;
 }
 
-static Node* nullable nodePrevOrNull(const Node* nullable const node) {
+static Node* nullable nodePrevOrNull(const Node* nullable restrict const node) {
     if (!node || !node->prev) return nullptr;
     return node->prev;
 }
 
-static void nodeTrySetPrev(Node* nullable const target, Node* nullable prev) {
+static void nodeTrySetPrev(Node* nullable restrict const target, Node* nullable restrict const prev) {
     if (target && target->prev) target->prev = prev;
 }
 
-static Node* nullable nodeNextOrNull(const Node* nullable const node) {
+static Node* nullable nodeNextOrNull(const Node* nullable restrict const node) {
     if (!node || !node->next) return nullptr;
     return node->next;
 }
 
-static void nodeTrySetNext(Node* nullable const target, Node* nullable next) {
+static void nodeTrySetNext(Node* nullable restrict const target, Node* nullable restrict const next) {
     if (target && target->next) target->next = next;
 }
 
-void dequePushBack(Deque* const deque, void* const value) {
+void dequePushBack(Deque* restrict const deque, void* restrict const value) {
     assert(deque->count < MAX_SIZE);
-    Node* const new = nodeCreate(value);
+    Node* restrict const new = nodeCreate(value);
 
-    Node* const prev = deque->tail;
+    Node* restrict const prev = deque->tail;
     nodeTrySetNext(prev, new);
     new->prev = prev;
 
@@ -66,11 +66,11 @@ void dequePushBack(Deque* const deque, void* const value) {
     deque->count++;
 }
 
-void dequePushFront(Deque* const deque, void* const value) {
+void dequePushFront(Deque* restrict const deque, void* restrict const value) {
     assert(deque->count < MAX_SIZE);
-    Node* const new = nodeCreate(value);
+    Node* restrict const new = nodeCreate(value);
 
-    Node* const next = deque->head;
+    Node* restrict const next = deque->head;
     nodeTrySetPrev(next, new);
     new->next = next;
 
@@ -78,21 +78,21 @@ void dequePushFront(Deque* const deque, void* const value) {
     deque->count++;
 }
 
-int dequeSize(const Deque* const deque) {
+int dequeSize(const Deque* restrict const deque) {
     return deque->count;
 }
 
-void* nullable dequePopFirst(Deque* const deque, const bool delete) {
-    Node* const first = deque->head;
+void* nullable dequePopFirst(Deque* restrict const deque, const bool delete) {
+    Node* restrict const first = deque->head;
     if (!first) return nullptr;
 
-    Node* const next = first->next;
+    Node* restrict const next = first->next;
     deque->head = next;
     nodeTrySetPrev(next, nullptr);
 
     deque->count--;
 
-    void* const value = first->value;
+    void* restrict const value = first->value;
     free(first);
 
     if (delete) {
@@ -102,17 +102,17 @@ void* nullable dequePopFirst(Deque* const deque, const bool delete) {
     return value;
 }
 
-void* nullable dequePopLast(Deque* const deque, const bool delete) {
-    Node* const last = deque->tail;
+void* nullable dequePopLast(Deque* restrict const deque, const bool delete) {
+    Node* restrict const last = deque->tail;
     if (!last) return nullptr;
 
-    Node* const prev = last->prev;
+    Node* restrict const prev = last->prev;
     deque->tail = prev;
     nodeTrySetNext(prev, nullptr);
 
     deque->count--;
 
-    void* const value = last->value;
+    void* restrict const value = last->value;
     free(last);
 
     if (delete) {
@@ -122,20 +122,20 @@ void* nullable dequePopLast(Deque* const deque, const bool delete) {
     return value;
 }
 
-void* nullable dequePeekFirst(const Deque* const deque) {
-    const Node* const node = deque->head;
+void* nullable dequePeekFirst(const Deque* restrict const deque) {
+    const Node* restrict const node = deque->head;
     return node ? node->value : nullptr;
 }
 
-void* nullable dequePeekLast(const Deque* const deque) {
-    const Node* const node = deque->tail;
+void* nullable dequePeekLast(const Deque* restrict const deque) {
+    const Node* restrict const node = deque->tail;
     return node ? node->value : nullptr;
 }
 
-void dequeClear(Deque* const deque) {
+void dequeClear(Deque* restrict const deque) {
     if (!deque->count) return;
 
-    Node* node = deque->head;
+    Node* restrict node = deque->head;
     while (node) {
         deallocateValue(deque, node->value);
         free(node);
@@ -145,7 +145,7 @@ void dequeClear(Deque* const deque) {
     deque->count = 0;
 }
 
-void dequeDestroy(Deque* const deque) {
+void dequeDestroy(Deque* restrict const deque) {
     dequeClear(deque);
     free(deque);
 }

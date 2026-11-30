@@ -4,7 +4,7 @@
 
 #include "core/lifecycle.h"
 
-// const int argc, const char* const* const argv, const char* const* const envp
+// const int argc, const char* restrict const* restrict const argv, const char* restrict const* restrict const envp
 int main() {
     lifecycleInit();
     lifecycleLoop();
