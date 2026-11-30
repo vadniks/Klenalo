@@ -1,0 +1,7 @@
+sudo ip netns add labCage
+sudo ip netns exec labCage ip link set lo up
+sudo ip link add veth-host type veth peer name veth-cage
+sudo ip link set veth-cage netns labCage
+sudo ip link set veth-host up
+sudo ip netns exec labCage ip link set veth-cage up
+sudo ip netns exec labCage sudo -u "$USER" build/KlenaloServer
