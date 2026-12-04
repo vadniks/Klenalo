@@ -8,7 +8,7 @@ set(CMAKE_LINKER_TYPE LLD)
 
 project(Klenalo LANGUAGES C VERSION 0.1)
 
-set(CMAKE_C_STANDARD 23) # gnu2y | 2Y | 26 - not yet supported
+set(CMAKE_C_STANDARD 23) # gnu2y | 2Y | 26 | 29 - not yet supported
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS ON)
 
