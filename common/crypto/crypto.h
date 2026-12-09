@@ -43,12 +43,14 @@ void cryptoZeroMemory(void* restrict memory, int size);
 
 typedef vec64ub CryptoSignature;
 
+// TODO: not post quantum either(
 void cryptoSignKeypair(CryptoKey* restrict publicKey, CryptoKey* restrict secretKey);
 void cryptoSign(CryptoSignature* restrict signature, const void* restrict data, int dataSize, const CryptoKey* restrict publicKey, const CryptoKey* restrict secretKey);
 bool cryptoSignVerify(const CryptoSignature* restrict signature, const void* restrict data, int dataSize, const CryptoKey* restrict publicKey);
 
 // key exchange
 
+// TODO: change to https://libsodium.gitbook.io/doc/public-key_cryptography/key_encapsulation for post quantum secureness
 void cryptoKeypair(CryptoKey* restrict publicKey, CryptoKey* restrict secretKey);
 bool cryptoKeyExchange(CryptoKey* restrict key, const CryptoKey* restrict publicKey, const CryptoKey* restrict secretKey);
 
@@ -61,6 +63,9 @@ typedef struct xpacked {
 } CryptoExpandedKey;
 
 void cryptoExpandKey(CryptoExpandedKey* restrict expanded, const CryptoKey* restrict key, const CryptoKeyContext* restrict context);
+
+// secret key encryption
+// crypto_stream_xchacha20.h for just encryption without message authentication for in memory stored keys
 
 // public anonymous encryption (sealing)
 /*

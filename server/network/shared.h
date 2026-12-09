@@ -23,6 +23,7 @@ enum {
     MAX_TCP_PAYLOAD_SIZE = 1400
 };
 
+// TODO: deprecate and typedef(struct in6_addr)
 typedef union {
     struct in6_addr native;
     vec16uw vectorized;

@@ -42,3 +42,5 @@ case "$1" in
     ip link delete br-lan 2>/dev/null || true
     ;;
 esac
+
+# launch with sudo ip netns exec ns-node<NodeNo> sudo -u "$USER" build/KlenaloServer

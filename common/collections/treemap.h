@@ -14,7 +14,7 @@ typedef struct TreemapIterator TreemapIterator;
 Treemap* treemapCreate(Deallocator nullable deallocator);
 int treemapCount(const Treemap* restrict map);
 int treemapIteratorSize(const Treemap* restrict map);
-void treemapInsert(Treemap* restrict map, ulong key, void* restrict value);
+bool treemapInsert(Treemap* restrict map, ulong key, void* restrict value); // returns false if a value with this key has already been inserted and the new value has just been discarded
 void* nullable treemapSearchKey(const Treemap* restrict map, ulong key);
 void* nullable treemapSearchMinOrMax(const Treemap* restrict map, bool minOrMax, ulong* nullable restrict key);
 void treemapDelete(Treemap* restrict map, ulong key);
@@ -22,4 +22,4 @@ void treemapIterateBegin(Treemap* restrict map, TreemapIterator* restrict iterat
 #define treemapIterateBegin(x, y) treemapIterateBegin(x, (y = xalloca2(treemapIteratorSize(x))))
 void* nullable treemapIterate(TreemapIterator* restrict iterator); // assumed readonly - don't do any write operations while iterating, iteration involves mutex read-locking
 void treemapIterateEnd(TreemapIterator* restrict iterator);
-void treemapDestroy(Treemap* restrict map);
+void treemapDestroy(Treemap* restrict map); // destroys all the nodes inside as well (with the values if the deallocator is supplied)

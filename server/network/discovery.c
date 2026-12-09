@@ -26,7 +26,7 @@ typedef struct xpacked {
 
 typedef struct xpacked {
     PingPongPacketPayload;
-    CryptoSignature signature;
+    CryptoSignature signature; // TODO: PingPongPackage also needs to be signed with the node's personal key besides the cluster's one
 } PingPongPacket;
 
 typedef struct {
@@ -34,17 +34,22 @@ typedef struct {
     struct in6_addr address;
 } DeferredPongPacket;
 
-// typedef enum {
-//     DISCOVERED_STATE_PING_RECEIVED,
-//     DISCOVERED_STATE_VERIFIED,
-//     DISCOVERED_STATE_PONG_RECEIVED
-// } DiscoveredState;
-//
-// typedef struct {
-//     DiscoveredState state;
-//     CryptoKey publicKey;
-//     CryptoKey sendKey, receiveKey;
-// } DiscoveredNode;
+typedef enum {
+    DISCOVERED_STATE_PING_RECEIVED_UNVERIFIED,
+    DISCOVERED_STATE_PING_RECEIVED_VERIFICATION_FAILED,
+    DISCOVERED_STATE_VERIFIED_PONG_SENT,
+    DISCOVERED_STATE_PONG_RECEIVED_KEY_EXCHANGE_FAILED,
+    DISCOVERED_STATE_PING_PONGED
+} DiscoveredState;
+
+typedef struct {
+    struct in6_addr address;
+    DiscoveredState state;
+    CryptoKey sendKey, receiveKey; // TODO: store key in memery in encrypted form
+} DiscoveredNode;
+
+// TODO: add "pulse" packet/message to check if a node is still online and sent every certain interval
+// TODO: add "discoveryCompleted" packet/magic/message to actually verify each side has succeeded and embed a personal certificate/publickey into it
 
 static constexpr struct in6_addr MULTICAST_ADDR = {{.__u6_addr32 = {bswap(0xff020000), 0, 0, bswap(1)}}};
 static constexpr CryptoKeyContext CONNECTION_KEYS_CONTEXT = {49, 210, 167, 215, 104, 101, 96, 217, 204, 70, 176, 188, 152, 250, 67, 252};
@@ -56,7 +61,7 @@ static struct in6_addr gHostAddress = {};
 static unsigned gInterfaceIndex = 0;
 static CryptoKey gListenerPublicKey, glistenerSecretKey, gInquirerPublicKey, gInquirerSecretKey; // TODO: temp
 static typed(Deque* restrict, DeferredPongPacket* restrict) gDeferredPongPacketsQueue = nullptr;
-// static typed(Treemap* restrict, int, DiscoveredNode* restrict) gDiscoveredNodesMap = nullptr;
+static typed(Treemap* restrict, In6Addr.native, DiscoveredNode* restrict) gDiscoveredNodesMap = nullptr;
 
 static typed(Vector*, Interface*) queryInterfaces();
 static void createListener();
@@ -81,6 +86,7 @@ void discoveryInit() {
     cryptoKeypair(&gInquirerPublicKey, &gInquirerSecretKey);
 
     gDeferredPongPacketsQueue = dequeCreate(free);
+    gDiscoveredNodesMap = treemapCreate(free);
 }
 
 static typed(Vector*, Interface*) queryInterfaces() {
@@ -102,7 +108,7 @@ static typed(Vector*, Interface*) queryInterfaces() {
             interface->index = if_nametoindex(interface->name);
             interface->mask = 0;
 
-            treemapInsert(interfacesMap, hashValue(interface->name, sizeof interface->name), interface);
+            assert(treemapInsert(interfacesMap, hashValue(interface->name, sizeof interface->name), interface));
         } else if (interfaceAddress->sa_family == AF_INET6) {
             Interface* restrict const interface = treemapSearchKey(interfacesMap, hashValue(ifa->ifa_name, sizeof interface->name));
 
@@ -174,8 +180,19 @@ static bool isThisHost(const struct in6_addr* restrict const addr) {
 }
 
 static void processIncomingPing(const struct sockaddr_in6* restrict const addr, const PingPongPacket* restrict const pingPacket) {
-    printf("process ping %hu ", addr->sin6_port); printMemory(&addr->sin6_addr, sizeof(struct in6_addr), PRINT_MEMORY_MODE_IPV6, true);
+    printf("ping from %hu ", addr->sin6_port); printMemory(&addr->sin6_addr, sizeof(struct in6_addr), PRINT_MEMORY_MODE_IPV6, true);
     assert(addr->sin6_scope_id == gInterfaceIndex);
+
+    DiscoveredNode* restrict const node = malloc(sizeof *node);
+    node->state = DISCOVERED_STATE_PING_RECEIVED_UNVERIFIED;
+    node->address = addr->sin6_addr;
+    node->sendKey = node->receiveKey = (CryptoKey) {};
+    if (!treemapInsert(gDiscoveredNodesMap, hashValue(&addr->sin6_addr, sizeof(struct in6_addr)), node)) {
+        free(node);
+        // puts("ping - the node appeared discovered before the actual procedure had been done");
+        puts("ping - the node has already been sent with pong or discarded"); // TODO: what if pinged and no response received within a timeout? - retry until pong received
+        return;
+    }
 
     CryptoKey globalPublicKey, globalSecretKey;
     credentialsGlobalSignKey(&globalPublicKey, true);
@@ -185,22 +202,43 @@ static void processIncomingPing(const struct sockaddr_in6* restrict const addr, 
     assert(verified);
 
     if (verified) {
+        node->state = DISCOVERED_STATE_VERIFIED_PONG_SENT;
+
         DeferredPongPacket* restrict const deferred = malloc(sizeof *deferred);
         deferred->packet = (PingPongPacket) {{PONG_PACKET_MAGIC, PROGRAM_VERSION, gListenerPublicKey}, {}};
         cryptoSign(&deferred->packet.signature, &deferred->packet, sizeof(PingPongPacketPayload), &globalPublicKey, &globalSecretKey);
         deferred->address = addr->sin6_addr;
         dequeQueuePush(gDeferredPongPacketsQueue, deferred);
-    } // else delete & ignore the node
+
+        puts("ping - completed");
+    } else {
+        node->state = DISCOVERED_STATE_PING_RECEIVED_VERIFICATION_FAILED;
+        puts("ping - unverified"); // else ignore this node
+    }
 
     cryptoZeroMemory(&globalPublicKey, sizeof globalPublicKey);
     cryptoZeroMemory(&globalSecretKey, sizeof globalSecretKey);
 }
 
 static void processIncomingPong(const struct sockaddr_in6* restrict const addr, const PingPongPacket* restrict const packet) {
-    printf("process pong %hu ", addr->sin6_port); printMemory(&addr->sin6_addr, sizeof(struct in6_addr), PRINT_MEMORY_MODE_IPV6, false);
+    printf("pong from %hu ", addr->sin6_port); printMemory(&addr->sin6_addr, sizeof(struct in6_addr), PRINT_MEMORY_MODE_IPV6, false);
+
+    DiscoveredNode* restrict const node = treemapSearchKey(gDiscoveredNodesMap, hashValue(&addr->sin6_addr, sizeof(struct in6_addr)));
+    if (!node) {
+        puts("pong - no associated node");
+        return;
+    }
+    if (node->state != DISCOVERED_STATE_VERIFIED_PONG_SENT) {
+        puts("pong - wrong node's state"); // already completed
+        return;
+    }
 
     CryptoKey connectionKey;
-    assert(cryptoKeyExchange(&connectionKey, &packet->publicKey, &glistenerSecretKey)); // if not - retry
+    if (!cryptoKeyExchange(&connectionKey, &packet->publicKey, &glistenerSecretKey)) {
+        node->state = DISCOVERED_STATE_PONG_RECEIVED_KEY_EXCHANGE_FAILED;
+        puts("pong - key exchange failed"); // retry
+        return;
+    }
 
     CryptoExpandedKey expanded;
     cryptoExpandKey(&expanded, &connectionKey, &CONNECTION_KEYS_CONTEXT);
@@ -212,7 +250,13 @@ static void processIncomingPong(const struct sockaddr_in6* restrict const addr, 
     printf(" ");
     printMemory(&expanded.receiveKey, 32, PRINT_MEMORY_MODE_HEXDUMP, true);
 
-    puts("ping-pong");
+    puts("pong - completed"); // TODO: issue a unique token to each ponged node to serve as a verification stamp from the ponger to skip embedding a personal certificate in every packet in the future
+
+    node->state = DISCOVERED_STATE_PING_PONGED;
+    node->sendKey = expanded.sendKey;
+    node->receiveKey = expanded.receiveKey;
+
+    cryptoZeroMemory(&expanded, sizeof expanded);
 }
 
 void discoveryListen() {
@@ -236,11 +280,10 @@ void discoveryListen() {
              switch (packet->magic) {
                  case PING_PACKET_MAGIC: processIncomingPing(&addr, packet); break;
                  case PONG_PACKET_MAGIC: processIncomingPong(&addr, packet); break;
-                 default: assert(false);
+                 default: puts("listen unknown"); break;
              }
          }
      }
-     puts("listen");
 }
 
 void discoveryPing() {
@@ -272,8 +315,6 @@ void discoveryPing() {
         },
         sizeof(struct sockaddr_in6)
     ) == sizeof packet);
-
-    puts("ping");
 }
 
 void discoveryPong() {
@@ -298,8 +339,6 @@ void discoveryPong() {
         ) == sizeof(PingPongPacket));
 
         free(deferred);
-
-        puts("pong");
     }
 }
 
@@ -307,6 +346,7 @@ void discoveryQuit() {
     assert(gInitialized);
     gInitialized = false;
 
+    treemapDestroy(gDiscoveredNodesMap);
     dequeDestroy(gDeferredPongPacketsQueue);
 
     close(gListenerSocket);

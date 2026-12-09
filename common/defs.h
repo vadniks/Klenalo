@@ -103,7 +103,8 @@ typedef enum {
 void printMemory(const void* restrict memory, int size, PrintMemoryMode mode, bool newline);
 
 ulong hashValue(const void* restrict value, int size); // fast collision-resistant general purpose hash function (xxhash64)
-inline ulong hashPrimitive(const long value) { return hashValue(&value, sizeof(value)); } // byte/char, (u)short, (u)int cast to long automatically (compiler just takes lower bytes registers of the main 8 bytes register)
+inline ulong hashLong(const ulong value) { return hashValue(&value, sizeof(value)); } // byte/char, (u)short, (u)int cast to long automatically (compiler just takes lower bytes registers of the main 8 bytes register)
+#define hashPrimitive(x) hashLong((ulong) x)
 
 ulong currentTimeMillis();
 
