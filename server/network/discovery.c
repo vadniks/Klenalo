@@ -22,8 +22,7 @@ typedef struct xpacked {
     long magic;
     byte version;
     CryptoKey exchangePublicKey,  signPublicKey; // node's public keys (differs in underlying algorithms)
-    CryptoSignature nodeSignature; // inner, signed with node's public & secret key
-    CryptoSignature globalSignature; // outer
+    CryptoSignature nodeSignature, globalSignature; // inner - signed with node's public & secret key, outer - with global keys;
 } PingPongPacket;
 
 typedef struct {
