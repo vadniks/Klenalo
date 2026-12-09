@@ -10,7 +10,7 @@ typedef enum : byte {
 } Color;
 
 typedef struct Node {
-    const int key;
+    const ulong key;
     void* restrict const value;
     struct Node
         * nullable restrict left, // or could have used NIL instead - nonullable stub node to avoid numerous null checks
@@ -55,7 +55,7 @@ int treemapIteratorSize(const Treemap* restrict const map) {
     return iteratorSize(map);
 }
 
-static Node* nodeCreate(Treemap* restrict const map, const int key, void* restrict const value) {
+static Node* nodeCreate(Treemap* restrict const map, const ulong key, void* restrict const value) {
     Node* restrict const node = malloc(sizeof *node);
 
     unconst(node->key) = key;
@@ -182,7 +182,7 @@ static void insertFixup(Treemap* restrict const map, Node* restrict nullable z) 
     map->root->color = COLOR_BLACK;
 }
 
-void treemapInsert(Treemap* restrict const map, const int key, void* restrict const value) {
+void treemapInsert(Treemap* restrict const map, const ulong key, void* restrict const value) {
     assert(map->count < MAX_SIZE && !map->iterating);
 
     Node* restrict x = map->root, * restrict y = nullptr, * restrict new = nodeCreate(map, key, value);
@@ -205,7 +205,7 @@ void treemapInsert(Treemap* restrict const map, const int key, void* restrict co
     insertFixup(map, new);
 }
 
-static Node* nullable searchKey(const Treemap* restrict const map, const int key) {
+static Node* nullable searchKey(const Treemap* restrict const map, const ulong key) {
     Node* restrict node = map->root;
     while (node) {
         if (key < node->key) node = node->left;
@@ -215,7 +215,7 @@ static Node* nullable searchKey(const Treemap* restrict const map, const int key
     return nullptr;
 }
 
-void* nullable treemapSearchKey(const Treemap* restrict const map, const int key) {
+void* nullable treemapSearchKey(const Treemap* restrict const map, const ulong key) {
     const Node* restrict const node = searchKey(map, key);
     return node ? node->value : nullptr;
 }
@@ -227,7 +227,7 @@ static Node* nullable searchMinOrMax(Node* nullable restrict node, const bool mi
     return node;
 }
 
-void* nullable treemapSearchMinOrMax(const Treemap* restrict const map, const bool minOrMax, int* nullable restrict const key) {
+void* nullable treemapSearchMinOrMax(const Treemap* restrict const map, const bool minOrMax, ulong* nullable restrict const key) {
     const Node* restrict const node = searchMinOrMax(map->root, minOrMax);
 
     if (node) {
@@ -302,7 +302,7 @@ static void deleteFixup(Treemap* restrict const map, Node* restrict nullable x) 
     setColorOf(x, COLOR_BLACK);
 }
 
-void treemapDelete(Treemap* restrict const map, const int key) {
+void treemapDelete(Treemap* restrict const map, const ulong key) {
     assert(!map->iterating);
 
     Node* restrict const found = searchKey(map, key);

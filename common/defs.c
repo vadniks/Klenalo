@@ -53,9 +53,9 @@ void printMemory(const void* restrict const memory, const int size, const PrintM
     if (newline) printf("\n");
 }
 
-int hashValue(const void* restrict const value, const int size) {
-    unsigned XXH32(const void* input, ulong length, unsigned seed);
-    return (int) XXH32(value, size, 0);
+ulong hashValue(const void* restrict const value, const int size) {
+    ulong XXH64(const void* input, ulong len, ulong seed);
+    return XXH64(value, size, 0);
 }
 
 ulong currentTimeMillis() {
