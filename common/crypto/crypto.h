@@ -51,8 +51,8 @@ bool cryptoSignVerify(const CryptoSignature* restrict signature, const void* res
 // key exchange
 
 // TODO: change to https://libsodium.gitbook.io/doc/public-key_cryptography/key_encapsulation for post quantum secureness
-void cryptoKeypair(CryptoKey* restrict publicKey, CryptoKey* restrict secretKey);
-bool cryptoKeyExchange(CryptoKey* restrict key, const CryptoKey* restrict publicKey, const CryptoKey* restrict secretKey);
+void cryptoExchangeKeypair(CryptoKey* restrict publicKey, CryptoKey* restrict secretKey);
+bool cryptoExchangeKey(CryptoKey* restrict key, const CryptoKey* restrict publicKey, const CryptoKey* restrict secretKey);
 
 // key expansion
 

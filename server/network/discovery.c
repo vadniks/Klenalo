@@ -21,8 +21,8 @@ enum {
 typedef struct xpacked {
     long magic;
     byte version;
-    CryptoKey publicKey;
-    CryptoSignature nodeSignature; // inner
+    CryptoKey exchangePublicKey,  signPublicKey; // node's public keys (differs in underlying algorithms)
+    CryptoSignature nodeSignature; // inner, signed with node's public & secret key
     CryptoSignature globalSignature; // outer
 } PingPongPacket;
 
@@ -59,7 +59,8 @@ static int gListenerSocket = 0; // listens for others
 static int gInquirerSocket = 0; // pings
 static struct in6_addr gHostAddress = {};
 static unsigned gInterfaceIndex = 0;
-static CryptoKey gListenerPublicKey, glistenerSecretKey, gInquirerPublicKey, gInquirerSecretKey; // TODO: temp
+static CryptoKey gSessionExchangePublicKey, gSessionExchangeSecretKey; // session = a program's entire existence once started until exit // TODO: temp
+static CryptoKey gSessionSignPublicKey, gSessionSignSecretKey; // session = a program's entire existence once started until exit // TODO: temp
 static typed(Deque* restrict, DeferredPongPacket* restrict) gDeferredPongPacketsQueue = nullptr;
 static typed(Treemap* restrict, struct in6_addr, DiscoveredNode* restrict) gDiscoveredNodesMap = nullptr;
 
@@ -82,8 +83,8 @@ void discoveryInit() {
     createListener();
     createInquirer();
 
-    cryptoKeypair(&gListenerPublicKey, &glistenerSecretKey);
-    cryptoKeypair(&gInquirerPublicKey, &gInquirerSecretKey);
+    cryptoExchangeKeypair(&gSessionExchangePublicKey, &gSessionExchangeSecretKey);
+    cryptoSignKeypair(&gSessionSignPublicKey, &gSessionSignSecretKey);
 
     gDeferredPongPacketsQueue = dequeCreate(free);
     gDiscoveredNodesMap = treemapCreate(free);
@@ -192,19 +193,20 @@ static void processIncomingPing(const struct sockaddr_in6* restrict const addr, 
         return;
     }
 
-    CryptoKey globalPublicKey, globalSecretKey;
-    credentialsGlobalSignKey(&globalPublicKey, true);
-    credentialsGlobalSignKey(&globalSecretKey, false);
+    CryptoKey globalSignPublicKey, globalSignSecretKey;
+    credentialsGlobalSignKey(&globalSignPublicKey, true);
+    credentialsGlobalSignKey(&globalSignSecretKey, false);
 
-    const bool verified = cryptoSignVerify(&pingPacket->globalSignature, pingPacket, PING_PONG_PACKET_PAYLOAD_NODE_SIGNED_SIZE, &globalPublicKey);
-    assert(verified);
+    bool verified = cryptoSignVerify(&pingPacket->globalSignature, pingPacket, PING_PONG_PACKET_PAYLOAD_NODE_SIGNED_SIZE, &globalSignPublicKey);
+    verified &= cryptoSignVerify(&pingPacket->nodeSignature, pingPacket, PING_PONG_PACKET_PAYLOAD_UNSIGNED_SIZE, &pingPacket->signPublicKey);
 
     if (verified) {
         node->state = DISCOVERED_STATE_VERIFIED_PONG_SENT;
 
         DeferredPongPacket* restrict const deferred = malloc(sizeof *deferred);
-        deferred->packet = (PingPongPacket) {PONG_PACKET_MAGIC, PROGRAM_VERSION, gListenerPublicKey, {}, {}};
-        cryptoSign(&deferred->packet.globalSignature, &deferred->packet, PING_PONG_PACKET_PAYLOAD_NODE_SIGNED_SIZE, &globalPublicKey, &globalSecretKey);
+        deferred->packet = (PingPongPacket) {PONG_PACKET_MAGIC, PROGRAM_VERSION, gSessionExchangePublicKey, gSessionSignPublicKey, {}, {}};
+        cryptoSign(&deferred->packet.nodeSignature, &deferred->packet, PING_PONG_PACKET_PAYLOAD_UNSIGNED_SIZE, &gSessionSignPublicKey, &gSessionSignSecretKey);
+        cryptoSign(&deferred->packet.globalSignature, &deferred->packet, PING_PONG_PACKET_PAYLOAD_NODE_SIGNED_SIZE, &globalSignPublicKey, &globalSignSecretKey);
         deferred->address = addr->sin6_addr;
         dequeQueuePush(gDeferredPongPacketsQueue, deferred);
 
@@ -214,8 +216,8 @@ static void processIncomingPing(const struct sockaddr_in6* restrict const addr, 
         puts("ping - unverified"); // else ignore this node
     }
 
-    cryptoZeroMemory(&globalPublicKey, sizeof globalPublicKey);
-    cryptoZeroMemory(&globalSecretKey, sizeof globalSecretKey);
+    cryptoZeroMemory(&globalSignPublicKey, sizeof globalSignPublicKey);
+    cryptoZeroMemory(&globalSignSecretKey, sizeof globalSignSecretKey);
 }
 
 static void processIncomingPong(const struct sockaddr_in6* restrict const addr, const PingPongPacket* restrict const packet) {
@@ -232,7 +234,7 @@ static void processIncomingPong(const struct sockaddr_in6* restrict const addr, 
     }
 
     CryptoKey connectionKey;
-    if (!cryptoKeyExchange(&connectionKey, &packet->publicKey, &glistenerSecretKey)) {
+    if (!cryptoExchangeKey(&connectionKey, &packet->exchangePublicKey, &gSessionExchangeSecretKey)) {
         node->state = DISCOVERED_STATE_PONG_RECEIVED_KEY_EXCHANGE_FAILED;
         puts("pong - key exchange failed"); // retry
         return;
@@ -242,6 +244,7 @@ static void processIncomingPong(const struct sockaddr_in6* restrict const addr, 
     cryptoExpandKey(&expanded, &connectionKey, &CONNECTION_KEYS_CONTEXT);
 
     puts("pong - completed");
+    printMemory(&expanded, sizeof expanded, PRINT_MEMORY_MODE_HEXDUMP, true);
     // TODO: issue a unique token to each ponged node to serve as a verification stamp from the ponger to skip embedding a personal certificate in every packet in the future
 
     node->state = DISCOVERED_STATE_PING_PONGED;
@@ -283,15 +286,16 @@ void discoveryListen() {
 void discoveryPing() {
     assert(gInitialized && networkInitialized());
 
-    CryptoKey globalPublicKey, globalSecretKey;
-    credentialsGlobalSignKey(&globalPublicKey, true);
-    credentialsGlobalSignKey(&globalSecretKey, false);
+    CryptoKey globalSignPublicKey, globalSignSecretKey;
+    credentialsGlobalSignKey(&globalSignPublicKey, true);
+    credentialsGlobalSignKey(&globalSignSecretKey, false);
 
-    PingPongPacket packet = {PING_PACKET_MAGIC, PROGRAM_VERSION, gInquirerPublicKey, {}, {}};
-    cryptoSign(&packet.globalSignature, &packet, PING_PONG_PACKET_PAYLOAD_NODE_SIGNED_SIZE, &globalPublicKey, &globalSecretKey);
+    PingPongPacket packet = {PING_PACKET_MAGIC, PROGRAM_VERSION, gSessionExchangePublicKey, gSessionSignPublicKey, {}, {}};
+    cryptoSign(&packet.nodeSignature, &packet, PING_PONG_PACKET_PAYLOAD_UNSIGNED_SIZE, &gSessionSignPublicKey, &gSessionSignSecretKey);
+    cryptoSign(&packet.globalSignature, &packet, PING_PONG_PACKET_PAYLOAD_NODE_SIGNED_SIZE, &globalSignPublicKey, &globalSignSecretKey);
 
-    cryptoZeroMemory(&globalPublicKey, sizeof globalPublicKey);
-    cryptoZeroMemory(&globalSecretKey, sizeof globalSecretKey);
+    cryptoZeroMemory(&globalSignPublicKey, sizeof globalSignPublicKey);
+    cryptoZeroMemory(&globalSignSecretKey, sizeof globalSignSecretKey);
 
     //
 

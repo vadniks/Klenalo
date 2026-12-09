@@ -96,12 +96,12 @@ bool cryptoSignVerify(const CryptoSignature* restrict const signature, const voi
     );
 }
 
-void cryptoKeypair(CryptoKey* restrict const publicKey, CryptoKey* restrict const secretKey) {
+void cryptoExchangeKeypair(CryptoKey* restrict const publicKey, CryptoKey* restrict const secretKey) {
     assert(gInitialized);
     assert(!crypto_kx_keypair((void* restrict) publicKey, (void* restrict) secretKey));
 }
 
-bool cryptoKeyExchange(CryptoKey* restrict const key, const CryptoKey* restrict const publicKey, const CryptoKey* restrict const secretKey) {
+bool cryptoExchangeKey(CryptoKey* restrict const key, const CryptoKey* restrict const publicKey, const CryptoKey* restrict const secretKey) {
     return !crypto_box_beforenm((void* restrict) key, (const void* restrict) publicKey, (const void* restrict) secretKey);
 }
 
