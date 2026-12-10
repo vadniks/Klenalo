@@ -63,7 +63,7 @@ static CryptoKey gSessionSignPublicKey, gSessionSignSecretKey; // session = a pr
 static typed(Deque* restrict, DeferredPongPacket* restrict) gDeferredPongPacketsQueue = nullptr;
 static typed(Treemap* restrict, struct in6_addr, DiscoveredNode* restrict) gDiscoveredNodesMap = nullptr;
 
-static typed(Vector*, Interface*) queryInterfaces();
+static typed(Vector*, Interface* restrict) queryInterfaces();
 static void createListener();
 static void createInquirer();
 
@@ -89,7 +89,7 @@ void discoveryInit() {
     gDiscoveredNodesMap = treemapCreate(free);
 }
 
-static typed(Vector*, Interface*) queryInterfaces() {
+static typed(Vector*, Interface* restrict) queryInterfaces() {
     struct ifaddrs* restrict addrs;
     assert(!getifaddrs((void* restrict) &addrs));
 
