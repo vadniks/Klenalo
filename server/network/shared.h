@@ -36,9 +36,4 @@ typedef struct {
     unsigned mask;
 } Interface;
 
-typedef struct {
-    In6Addr linkLocal;
-    unsigned interfaceIndex;
-} Address;
-
 #define asSockaddrIn6(x) ((SockaddrIn6*) x)

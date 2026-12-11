@@ -46,12 +46,10 @@ void discoveryInit() {
     gInitialized = true;
 
     Vector* restrict const interfaces = queryInterfaces();
-    const Interface* restrict const interface = vectorGet(interfaces, 0);
-    const Address host = {interface->linkLocalAddress, interface->index};
+    const Interface* restrict const interface = vectorGet(interfaces, 0); // first nonloopback interface
+    gHostAddress = interface->linkLocalAddress;
+    gInterfaceIndex = interface->index;
     vectorDestroy(interfaces);
-
-    gHostAddress = host.linkLocal;
-    gInterfaceIndex = host.interfaceIndex;
 
     createListener();
     createInquirer();
