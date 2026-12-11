@@ -12,10 +12,12 @@
 static atomic bool gInitialized = false;
 static struct {char* restrict data; unsigned size;} gCredentials = {nullptr, 0};
 
-void credentialsInit() {
-    assert(!gInitialized);
-    gInitialized = true;
+// TODO: store them in a OS Keystore
+static CryptoKey gSessionExchangePublicKey, gSessionExchangeSecretKey; // session = a program's entire existence once started until exit
+static CryptoKey gSessionSignPublicKey, gSessionSignSecretKey; // session = a program's entire existence once started until exit
 
+static void pullPermanentCredentials() {
+    int open(const char* file, int oflag, ...); // so Reshaper wouldn't show an error here due to clang's internal overloads
     const int fd = open("credentials.table", O_RDONLY);
     assert(fd > 0);
 
@@ -26,6 +28,19 @@ void credentialsInit() {
     assert(gCredentials.data = mmap(nullptr, gCredentials.size, PROT_READ, MAP_PRIVATE, fd, 0));
 
     close(fd);
+}
+
+static void setupEphemeralCredentials() {
+    cryptoExchangeKeypair(&gSessionExchangePublicKey, &gSessionExchangeSecretKey);
+    cryptoSignKeypair(&gSessionSignPublicKey, &gSessionSignSecretKey);
+}
+
+void credentialsInit() {
+    assert(!gInitialized);
+    gInitialized = true;
+
+    pullPermanentCredentials();
+    setupEphemeralCredentials();
 }
 
 static byte asciiCharToHexDigit(const char c) {
@@ -96,11 +111,41 @@ void credentialsGlobalSignKey(CryptoKey* nullable restrict const key, const bool
     }
 }
 
+void credentialsSessionSignKey(CryptoKey* restrict const key, const bool publicOrSecret) {
+    *key = publicOrSecret ? gSessionSignPublicKey : gSessionSignSecretKey;
+}
+
+void credentialsExchangeSignKey(CryptoKey* restrict const key, const bool publicOrSecret) {
+    *key = publicOrSecret ? gSessionExchangePublicKey : gSessionExchangeSecretKey;
+}
+
+#undef credentialsZeroOutKeys
+void credentialsZeroOutKeys(CryptoKey* restrict const* restrict const keys) {
+    constexpr int limit = 5;
+    for (int i = 0; keys[i] && i < limit; i++)
+        cryptoZeroMemory(keys[i], sizeof(CryptoKey));
+}
+
+static void dropEphemeralCredentials() {
+    credentialsZeroOutKeys((CryptoKey* restrict const[]) {
+        &gSessionExchangePublicKey,
+        &gSessionExchangeSecretKey,
+        &gSessionSignPublicKey,
+        &gSessionSignSecretKey,
+        nullptr
+    });
+}
+
+static void dropPermanentCredentials() {
+    credentialsGlobalSignKey(nullptr, false);
+    // cryptoZeroMemory(gCredentials.data, gCredentials.size); // unnecessary and impossible on readonly memory mappings
+    assert(!munmap(gCredentials.data, gCredentials.size));
+}
+
 void credentialsQuit() {
     assert(gInitialized);
     gInitialized = false;
 
-    credentialsGlobalSignKey(nullptr, false);
-    // cryptoZeroMemory(gCredentials.data, gCredentials.size); // unnecessary and impossible on readonly memory mappings
-    assert(!munmap(gCredentials.data, gCredentials.size));
+    dropEphemeralCredentials();
+    dropPermanentCredentials();
 }
