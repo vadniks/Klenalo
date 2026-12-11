@@ -14,12 +14,14 @@ typedef struct TreemapIterator TreemapIterator;
 Treemap* treemapCreate(Deallocator nullable deallocator);
 int treemapCount(const Treemap* restrict map);
 int treemapIteratorSize(const Treemap* restrict map);
+Treemap* treemapCopy(const Treemap* restrict map, Duplicator duplicator);
+void treemapPrint(const Treemap* restrict map);
 bool treemapInsert(Treemap* restrict map, ulong key, void* restrict value); // returns false if a value with this key has already been inserted and the new value has just been discarded
 void* nullable treemapSearchKey(const Treemap* restrict map, ulong key);
 void* nullable treemapSearchMinOrMax(const Treemap* restrict map, bool minOrMax, ulong* nullable restrict key);
 void treemapDelete(Treemap* restrict map, ulong key);
 void treemapIterateBegin(Treemap* restrict map, TreemapIterator* restrict iterator);
 #define treemapIterateBegin(x, y) treemapIterateBegin(x, (y = xalloca2(treemapIteratorSize(x))))
-void* nullable treemapIterate(TreemapIterator* restrict iterator); // assumed readonly - don't do any write operations while iterating, iteration involves mutex read-locking
+void* nullable treemapIterate(TreemapIterator* restrict iterator); // iterates in order, assumed readonly - don't do any write operations while iterating
 void treemapIterateEnd(TreemapIterator* restrict iterator);
 void treemapDestroy(Treemap* restrict map); // destroys all the nodes inside as well (with the values if the deallocator is supplied)

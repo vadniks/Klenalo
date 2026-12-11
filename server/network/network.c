@@ -8,7 +8,8 @@
 
 enum {
     DISCOVERY_LISTEN_PERIOD = 1000,
-    DISCOVERY_BROADCAST_PERIOD = 1000
+    DISCOVERY_BROADCAST_PERIOD = 1000,
+    ESTABLISH_CONNECTIONS_PERIOD = 1000
 };
 
 static bool gInitialized = false;
@@ -24,10 +25,17 @@ bool networkInitialized() {
     return gInitialized;
 }
 
+static void establishConnectionsWithDiscoveredNodes() {
+    typed(Treemap*, In6Addr, DiscoveryDiscoveredNode* restrict) discoveredNodesMap = discoveryDiscoveredNodes();
+    treemapPrint(discoveredNodesMap);
+    treemapDestroy(discoveredNodesMap);
+}
+
 void networkLoopBody() {
-    static ulong lastDiscoveryListen = 0, lastDiscoveryBroadcast = 0;
+    static ulong lastDiscoveryListen = 0, lastDiscoveryBroadcast = 0, lastEstablishConnections;
     runPeriodically(&lastDiscoveryListen, DISCOVERY_LISTEN_PERIOD, discoveryListen);
     runPeriodically(&lastDiscoveryBroadcast, DISCOVERY_BROADCAST_PERIOD, discoveryBroadcast);
+    runPeriodically(&lastEstablishConnections, ESTABLISH_CONNECTIONS_PERIOD, establishConnectionsWithDiscoveredNodes);
 }
 
 void networkQuit() {

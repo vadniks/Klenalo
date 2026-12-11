@@ -76,9 +76,9 @@ staticAssert(sizeof(char) == 1 & sizeof(bool) == 1 & sizeof(short) == 2 & sizeof
 void assert(bool condition);
 int xrand(int min, int max); // general pseudorandom
 
-typedef void (* Deallocator)(void*);
+typedef void (* Deallocator)(void* restrict);
 
-typedef void* (* Duplicator)(void*);
+typedef void* (* Duplicator)(const void* restrict);
 
 typedef enum : int /* not char for compatibility with stdlib's bsearch and qsort */ { // means: the first argument is [less, equal or greater] than the second one
     COMPARED_LESS = -1,

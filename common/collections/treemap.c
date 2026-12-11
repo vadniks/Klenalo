@@ -21,7 +21,7 @@ typedef struct Node {
 
 struct Treemap {
     const Deallocator nullable deallocator;
-    Node* restrict nullable root;
+    Node* nullable restrict root;
     int count;
     bool iterating;
 };
@@ -29,7 +29,7 @@ struct Treemap {
 struct TreemapIterator {
     Treemap* restrict const map;
     int currentStackTop;
-    Node* restrict nullable stack[];
+    Node* nullable restrict stack[];
 };
 
 static constexpr int MAX_SIZE = ~0u / 2u; // 0x7fffffff
@@ -108,6 +108,53 @@ static Color colorOf(const Node* nullable restrict const node) {
 
 static void setColorOf(Node* nullable restrict const node, const Color color) {
     if (node) node->color = color;
+}
+
+static Node* doCopy(const Node* nullable restrict const src, const Duplicator duplicator) {
+    if (!src) return nullptr;
+
+    Node* restrict const dst = malloc(sizeof *dst);
+    unconst(dst->key) = src->key;
+    unconst(dst->value) = duplicator(src->value);
+    dst->color = src->color;
+    dst->parent = nullptr;
+
+    dst->left = doCopy(src->left, duplicator);
+    setParentOf(dst->left, dst);
+
+    dst->right = doCopy(src->right, duplicator);
+    setParentOf(dst->right, dst);
+
+    return dst;
+}
+
+Treemap* treemapCopy(const Treemap* restrict const map, const Duplicator duplicator) {
+    Treemap* restrict const copy = treemapCreate(map->deallocator);
+    copy->root = doCopy(map->root, duplicator);
+    copy->count = map->count;
+    return copy;
+}
+
+static void doPrint(const Node* nullable restrict const src, const int depth) {
+    for (int i = 0; i < depth * 4; i++) printf(" ");
+
+    if (!src) {
+        puts("null");
+        return;
+    }
+
+    if (src->parent)
+        printf("%p (%p) %s\n", (const void* restrict) src, src->value, src->color == COLOR_RED ? "red" : "black");
+    else
+        printf("%p (%p) root\n", (const void* restrict) src, src->value);
+
+    doPrint(src->left, depth + 1);
+    doPrint(src->right, depth + 1);
+}
+
+void treemapPrint(const Treemap* const restrict map) {
+    printf("treemap %p count=%d\n", (const void* restrict) map, map->count);
+    doPrint(map->root, 0);
 }
 
 static void rotateLeft(Treemap* restrict const map, Node* nullable restrict const x) {
