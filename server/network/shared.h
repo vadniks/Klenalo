@@ -23,6 +23,10 @@ enum {
     MAX_TCP_PAYLOAD_SIZE = 1400
 };
 
+typedef enum {
+    PACKET_MAGIC_DISCOVERY_BROADCAST
+} PacketMagic;
+
 // TODO: deprecate and typedef(struct in6_addr)
 typedef union {
     struct in6_addr native;

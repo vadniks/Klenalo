@@ -6,6 +6,5 @@
 
 void discoveryInit();
 void discoveryListen();
-void discoveryPing();
-void discoveryPong();
+void discoveryBroadcast();
 void discoveryQuit();

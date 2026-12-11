@@ -10,8 +10,6 @@
 
 void credentialsInit();
 void credentialsGlobalSignKey(CryptoKey* nullable restrict key, bool publicOrSecret); // null to zero out buffers
-void credentialsSessionSignKey(CryptoKey* restrict key, bool publicOrSecret);
-void credentialsExchangeSignKey(CryptoKey* restrict key, bool publicOrSecret);
 void credentialsZeroOutKeys(CryptoKey* restrict const* restrict keys); // receives a null-terminated array of pointers to keys
 #define credentialsZeroOutKeys(...) credentialsZeroOutKeys((CryptoKey* restrict const[]) {__VA_ARGS__, nullptr})
 void credentialsQuit();

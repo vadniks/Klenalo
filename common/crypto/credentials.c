@@ -12,10 +12,6 @@
 static atomic bool gInitialized = false;
 static struct {char* restrict data; unsigned size;} gCredentials = {nullptr, 0};
 
-// TODO: store them in a OS Keystore
-static CryptoKey gSessionExchangePublicKey, gSessionExchangeSecretKey; // session = a program's entire existence once started until exit
-static CryptoKey gSessionSignPublicKey, gSessionSignSecretKey; // session = a program's entire existence once started until exit
-
 static void pullPermanentCredentials() {
     int open(const char* file, int oflag, ...); // so Reshaper wouldn't show an error here due to clang's internal overloads
     const int fd = open("credentials.table", O_RDONLY);
@@ -31,8 +27,7 @@ static void pullPermanentCredentials() {
 }
 
 static void setupEphemeralCredentials() {
-    cryptoExchangeKeypair(&gSessionExchangePublicKey, &gSessionExchangeSecretKey);
-    cryptoSignKeypair(&gSessionSignPublicKey, &gSessionSignSecretKey);
+
 }
 
 void credentialsInit() {
@@ -111,14 +106,6 @@ void credentialsGlobalSignKey(CryptoKey* nullable restrict const key, const bool
     }
 }
 
-void credentialsSessionSignKey(CryptoKey* restrict const key, const bool publicOrSecret) {
-    *key = publicOrSecret ? gSessionSignPublicKey : gSessionSignSecretKey;
-}
-
-void credentialsExchangeSignKey(CryptoKey* restrict const key, const bool publicOrSecret) {
-    *key = publicOrSecret ? gSessionExchangePublicKey : gSessionExchangeSecretKey;
-}
-
 #undef credentialsZeroOutKeys
 void credentialsZeroOutKeys(CryptoKey* restrict const* restrict const keys) {
     constexpr int limit = 5;
@@ -128,10 +115,6 @@ void credentialsZeroOutKeys(CryptoKey* restrict const* restrict const keys) {
 
 static void dropEphemeralCredentials() {
     credentialsZeroOutKeys((CryptoKey* restrict const[]) {
-        &gSessionExchangePublicKey,
-        &gSessionExchangeSecretKey,
-        &gSessionSignPublicKey,
-        &gSessionSignSecretKey,
         nullptr
     });
 }
