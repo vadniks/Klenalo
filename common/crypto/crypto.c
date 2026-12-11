@@ -35,33 +35,15 @@ staticAssert(
 
 static atomic bool gInitialized = false;
 
-void cryptoInit(void) {
+void cryptoInit() {
     assert(!gInitialized);
     gInitialized = true;
 
     assert(!sodium_init()); // there's no quit counterpart function like sodium_quit()
     credentialsInit();
-
-    // test
-
-    CryptoKey pk1, sk1;
-    cryptoExchangeKeypair(&pk1, &sk1);
-    CryptoKey pk2, sk2;
-    cryptoExchangeKeypair(&pk2, &sk2);
-    CryptoKey pk3, sk3;
-    cryptoExchangeKeypair(&pk3, &sk3);
-
-    CryptoKey sh1, sh2, sh3;
-    assert(cryptoExchangeKey(&sh1, &pk1, &sk1));
-    assert(cryptoExchangeKey(&sh2, &pk1, &sk2));
-    assert(cryptoExchangeKey(&sh3, &pk1, &sk3));
-
-    printMemory(&sh1, 32, PRINT_MEMORY_MODE_HEXDUMP, true);
-    printMemory(&sh2, 32, PRINT_MEMORY_MODE_HEXDUMP, true);
-    printMemory(&sh3, 32, PRINT_MEMORY_MODE_HEXDUMP, true);
 }
 
-void cryptoQuit(void) {
+void cryptoQuit() {
     assert(gInitialized);
     gInitialized = false;
 
