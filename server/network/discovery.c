@@ -23,19 +23,19 @@ typedef struct xpacked {
 } DiscoveryBroadcastPacket;
 
 typedef struct {
-    struct in6_addr address;
+    In6Addr address;
     bool verified;
 } DiscoveredNode;
 
-static constexpr struct in6_addr MULTICAST_ADDR = {{.__u6_addr32 = {bswap(0xff020000), 0, 0, bswap(1)}}};
+static constexpr In6Addr MULTICAST_ADDR = {{.__u6_addr32 = {bswap(0xff020000), 0, 0, bswap(1)}}};
 static constexpr int DISCOVERY_BROADCAST_PACKET_PAYLOAD_SIZE = sizeof(DiscoveryBroadcastPacket) - sizeof(CryptoSignature);
 
 static bool gInitialized = false;
 static int gListenerSocket = 0; // listens for others
 static int gInquirerSocket = 0; // broadcasts
-static struct in6_addr gHostAddress = {};
+static In6Addr gHostAddress = {};
 static unsigned gInterfaceIndex = 0;
-static typed(Treemap* restrict, struct in6_addr, DiscoveredNode* restrict) gDiscoveredNodesMap = nullptr;
+static typed(Treemap* restrict, In6Addr, DiscoveredNode* restrict) gDiscoveredNodesMap = nullptr;
 
 static typed(Vector*, Interface* restrict) queryInterfaces();
 static void createListener();
@@ -50,7 +50,7 @@ void discoveryInit() {
     const Address host = {interface->linkLocalAddress, interface->index};
     vectorDestroy(interfaces);
 
-    gHostAddress = host.linkLocal.native;
+    gHostAddress = host.linkLocal;
     gInterfaceIndex = host.interfaceIndex;
 
     createListener();
@@ -70,7 +70,7 @@ static typed(Vector*, Interface* restrict) queryInterfaces() {
             !(ifa->ifa_flags & IFF_RUNNING) ||
             ifa->ifa_flags & IFF_LOOPBACK) continue;
 
-        const struct sockaddr* restrict const interfaceAddress = ifa->ifa_addr;
+        const Sockaddr* restrict const interfaceAddress = ifa->ifa_addr;
 
         if (interfaceAddress->sa_family == AF_PACKET) {
             Interface* restrict const interface = malloc(sizeof *interface);
@@ -82,14 +82,14 @@ static typed(Vector*, Interface* restrict) queryInterfaces() {
         } else if (interfaceAddress->sa_family == AF_INET6) {
             Interface* restrict const interface = treemapSearchKey(interfacesMap, hashValue(ifa->ifa_name, sizeof interface->name));
 
-            const struct in6_addr addr = asSockaddrIn6(ifa->ifa_addr)->sin6_addr;
-            const struct in6_addr netmask = asSockaddrIn6(ifa->ifa_netmask)->sin6_addr;
+            const In6Addr addr = asSockaddrIn6(ifa->ifa_addr)->sin6_addr;
+            const In6Addr netmask = asSockaddrIn6(ifa->ifa_netmask)->sin6_addr;
 
             byte mask = 0;
             for (int j = 0; j < (int) sizeof netmask.s6_addr; mask += popcount(netmask.s6_addr[j]), j++) {}
 
             if ((addr.s6_addr32[0] & bswap(0xffc00000)) == bswap(0xfe800000)) {
-                interface->linkLocalAddress.native = addr;
+                interface->linkLocalAddress = addr;
                 interface->mask = mask;
             }
         }
@@ -113,14 +113,14 @@ static void createListener() {
     assert((gListenerSocket = socket(AF_INET6, SOCK_DGRAM | SOCK_NONBLOCK, IPPROTO_UDP)) >= 0);
     assert(!setsockopt(gListenerSocket, SOL_SOCKET, SO_REUSEADDR, anonVar(1), sizeof(int)));
 
-    const struct sockaddr_in6 addr = {
+    const SockaddrIn6 addr = {
         AF_INET6,
         bswap((ushort) LISTENING_PORT),
         0,
         in6addr_any,
         gInterfaceIndex
     };
-    assert(!bind(gListenerSocket, (const struct sockaddr* restrict) &addr, sizeof addr));
+    assert(!bind(gListenerSocket, (const Sockaddr* restrict) &addr, sizeof addr));
 
     const struct ipv6_mreq request = {MULTICAST_ADDR, gInterfaceIndex};
     assert(!setsockopt(gListenerSocket, IPPROTO_IPV6, IPV6_JOIN_GROUP, &request, sizeof request));
@@ -130,36 +130,34 @@ static void createInquirer() {
     assert((gInquirerSocket = socket(AF_INET6, SOCK_DGRAM | SOCK_NONBLOCK, IPPROTO_UDP)) >= 0);
     assert(!setsockopt(gInquirerSocket, IPPROTO_IPV6, IPV6_MULTICAST_IF, &gInterfaceIndex, sizeof(unsigned)));
 
-    const struct sockaddr_in6 addr = {
+    const SockaddrIn6 addr = {
         AF_INET6,
         0,
         0,
         MULTICAST_ADDR,
         gInterfaceIndex
     };
-    assert(!bind(gInquirerSocket, (const struct sockaddr* restrict) &addr, sizeof addr));
+    assert(!bind(gInquirerSocket, (const Sockaddr* restrict) &addr, sizeof addr));
 }
 
-//
-
-static bool isLoopback(const struct in6_addr* restrict const addr) {
-    const struct in6_addr loopback = {.__in6_u.__u6_addr32 = {0, 0, 0, bswap(1)}};
+static bool isLoopback(const In6Addr* restrict const addr) {
+    const In6Addr loopback = {.__in6_u.__u6_addr32 = {0, 0, 0, bswap(1)}};
     return equals(addr, &loopback, sizeof loopback);
 }
 
-static bool isThisHost(const struct in6_addr* restrict const addr) {
+static bool isThisHost(const In6Addr* restrict const addr) {
     return equals(&gHostAddress, addr, sizeof gHostAddress);
 }
 
-static void processReceivedDiscoveryBroadcast(const struct sockaddr_in6* restrict const addr, const DiscoveryBroadcastPacket* restrict const packet) {
-    const ulong hash = hashValue(&addr->sin6_addr, sizeof(struct in6_addr));
+static void processReceivedDiscoveryBroadcast(const SockaddrIn6* restrict const addr, const DiscoveryBroadcastPacket* restrict const packet) {
+    const ulong hash = hashValue(&addr->sin6_addr, sizeof(In6Addr));
 
     DiscoveredNode* restrict previouslyFound;
     if ((previouslyFound = treemapSearchKey(gDiscoveredNodesMap, hash))) {
         printf("discovery previously found ignored %hu ", addr->sin6_port);
         printMemory(&addr->sin6_addr, 16, PRINT_MEMORY_MODE_IPV6, true);
 
-        assert(equals(&previouslyFound->address, &addr->sin6_addr, sizeof(struct in6_addr)));
+        assert(equals(&previouslyFound->address, &addr->sin6_addr, sizeof(In6Addr)));
         return;
     }
 
@@ -184,10 +182,10 @@ void discoveryListen() {
     int readSize = 0;
 
      while (true) {
-         struct sockaddr_in6 addr;
+         SockaddrIn6 addr;
          memset(&addr, 0xff, sizeof addr);
          unsigned socklen = sizeof addr;
-         readSize = (int) recvfrom(gListenerSocket, buffer, sizeof buffer, 0, (struct sockaddr* restrict) &addr, &socklen);
+         readSize = (int) recvfrom(gListenerSocket, buffer, sizeof buffer, 0, (Sockaddr* restrict) &addr, &socklen);
 
          if (readSize < 0 && errno == EWOULDBLOCK) break;
          else if (readSize < 0) assert(false);
@@ -217,21 +215,19 @@ void discoveryBroadcast() {
 
     credentialsZeroOutKeys(&globalSignPublicKey, &globalSignSecretKey);
 
-    //
-
     assert(sendto(
         gInquirerSocket,
         &packet,
         sizeof packet,
         0,
-        (struct sockaddr* restrict) &(struct sockaddr_in6) {
+        (Sockaddr* restrict) &(SockaddrIn6) {
             AF_INET6,
             bswap((ushort) LISTENING_PORT),
             0,
             MULTICAST_ADDR,
             gInterfaceIndex
         },
-        sizeof(struct sockaddr_in6)
+        sizeof(SockaddrIn6)
     ) == sizeof packet);
 }
 

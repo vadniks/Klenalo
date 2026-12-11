@@ -16,8 +16,6 @@
 #include <errno.h>
 #include "../../common/defs.h"
 
-#define asSockaddrIn6(x) ((struct sockaddr_in6*) x)
-
 enum {
     MAX_UDP_PAYLOAD_SIZE = 1400,
     MAX_TCP_PAYLOAD_SIZE = 1400
@@ -27,11 +25,9 @@ typedef enum {
     PACKET_MAGIC_DISCOVERY_BROADCAST
 } PacketMagic;
 
-// TODO: deprecate and typedef(struct in6_addr)
-typedef union {
-    struct in6_addr native;
-    vec16uw vectorized;
-} In6Addr;
+typedef struct sockaddr mayAlias Sockaddr;
+typedef struct sockaddr_in6 mayAlias SockaddrIn6;
+typedef struct in6_addr In6Addr;
 
 typedef struct {
     char name[IF_NAMESIZE];
@@ -44,3 +40,5 @@ typedef struct {
     In6Addr linkLocal;
     unsigned interfaceIndex;
 } Address;
+
+#define asSockaddrIn6(x) ((SockaddrIn6*) x)
