@@ -16,7 +16,7 @@ enum {
 };
 
 typedef struct xpacked {
-    long magic;
+    long magic; // TODO: which port to connect to via tcp for each node? Fuck, need to agree on that or make udp "reliable" by ourselves
     CryptoSignature globalSignature; // either global or admin's signature
 } DiscoveryBroadcastPacket;
 
@@ -223,7 +223,7 @@ void discoveryBroadcast() {
 }
 
 static void* discoveredNodeCopy(const void* restrict const other) {
-    const DiscoveryDiscoveredNode* restrict src = other;
+    const DiscoveryDiscoveredNode* restrict const src = other;
     DiscoveryDiscoveredNode* restrict const copy = malloc(sizeof *copy);
     copy->address = src->address;
     copy->verified = src->verified;
@@ -232,8 +232,6 @@ static void* discoveredNodeCopy(const void* restrict const other) {
 
 typed(Treemap*, In6Addr, DiscoveryDiscoveredNode* restrict) discoveryDiscoveredNodes() {
     assert(gInitialized && networkInitialized());
-    treemapPrint(gDiscoveredNodesMap);
-    puts("aaa");
     return treemapCopy(gDiscoveredNodesMap, discoveredNodeCopy);
 }
 

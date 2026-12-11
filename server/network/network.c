@@ -27,7 +27,7 @@ bool networkInitialized() {
 
 static void establishConnectionsWithDiscoveredNodes() {
     typed(Treemap*, In6Addr, DiscoveryDiscoveredNode* restrict) discoveredNodesMap = discoveryDiscoveredNodes();
-    treemapPrint(discoveredNodesMap);
+    //
     treemapDestroy(discoveredNodesMap);
 }
 
