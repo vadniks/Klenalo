@@ -112,6 +112,9 @@ ulong currentTimeMillis();
 
 int printf(const char* restrict format, ...);
 int puts(const char* s);
+int putchar(int c);
+
+// TODO: update the copyright as the project was started in 2025
 
 void* malloc(ulong size); // assume returns nonnull as there's plenty of virtual memory in modern systems
 void* calloc(ulong num, ulong size); // TODO: assert *allocs

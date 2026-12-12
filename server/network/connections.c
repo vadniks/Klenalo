@@ -207,6 +207,8 @@ static void acceptOthersConnections() {
 
     // TODO: skip accepting a connection from this node if this host has already connected to that node
     // TODO: peek into the connections pending acceptation form other nodes to check their addresses to skip those with whom this host has already had established connection
+    // TODO: dynamically filter out addresses this host has already connected to via socket setsockopt filter so to skip accepting the doubling connections
+    // TODO: OR JUST USE UDP HAVING MAKING SURE THE PACKETS WOULD CERTAINLY ARRIVE TO THE DESTINATION IN ORDER (QUEUES)
     while ((socket = accept4(gHostSocket, (Sockaddr* restrict) &addr, &addrlen, O_NONBLOCK)) >= 0) {
         assert(addrlen == sizeof addr);
         assert(addr.sin6_scope_id == gInterfaceIndex);
