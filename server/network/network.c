@@ -4,12 +4,15 @@
 
 #include "../core/lifecycle.h"
 #include "discovery.h"
+#include "connections.h"
 #include "network.h"
 
 enum {
-    DISCOVERY_LISTEN_PERIOD = 1000,
-    DISCOVERY_BROADCAST_PERIOD = 1000,
-    ESTABLISH_CONNECTIONS_PERIOD = 1000
+    MASTER_PERIOD = 1000,
+    DISCOVERY_LISTEN_PERIOD = MASTER_PERIOD,
+    DISCOVERY_BROADCAST_PERIOD = MASTER_PERIOD,
+    CONNECTIONS_ESTABLISH_PERIOD = MASTER_PERIOD,
+    CONNECTIONS_LISTEN_PERIOD = MASTER_PERIOD
 };
 
 static bool gInitialized = false;
@@ -19,6 +22,7 @@ void networkInit() {
     gInitialized = true;
 
     discoveryInit();
+    connectionsInit(discoveryInterfaceIndex());
 }
 
 bool networkInitialized() {
@@ -26,21 +30,23 @@ bool networkInitialized() {
 }
 
 static void establishConnectionsWithDiscoveredNodes() {
-    typed(Treemap*, In6Addr, DiscoveryDiscoveredNode* restrict) discoveredNodesMap = discoveryDiscoveredNodes();
-    //
+    typed(Treemap* restrict const, In6Addr, DiscoveredNode* restrict) discoveredNodesMap = discoveryDiscoveredNodes();
+    connectionsTryConnectToNodes(discoveredNodesMap);
     treemapDestroy(discoveredNodesMap);
 }
 
 void networkLoopBody() {
-    static ulong lastDiscoveryListen = 0, lastDiscoveryBroadcast = 0, lastEstablishConnections;
+    static ulong lastDiscoveryListen = 0, lastDiscoveryBroadcast = 0, lastConnectionsEstablish, lastConnectionsListen;
     runPeriodically(&lastDiscoveryListen, DISCOVERY_LISTEN_PERIOD, discoveryListen);
     runPeriodically(&lastDiscoveryBroadcast, DISCOVERY_BROADCAST_PERIOD, discoveryBroadcast);
-    runPeriodically(&lastEstablishConnections, ESTABLISH_CONNECTIONS_PERIOD, establishConnectionsWithDiscoveredNodes);
+    runPeriodically(&lastConnectionsEstablish, CONNECTIONS_ESTABLISH_PERIOD, establishConnectionsWithDiscoveredNodes);
+    runPeriodically(&lastConnectionsListen, CONNECTIONS_LISTEN_PERIOD, connectionsListen);
 }
 
 void networkQuit() {
     assert(gInitialized);
     gInitialized = false;
 
+    connectionsQuit();
     discoveryQuit();
 }

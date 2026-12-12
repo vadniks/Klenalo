@@ -7,13 +7,9 @@
 #include "shared.h"
 #include "../../common/collections/treemap.h"
 
-typedef struct {
-    In6Addr address;
-    bool verified;
-} DiscoveryDiscoveredNode; // TODO: rename
-
 void discoveryInit();
 void discoveryListen();
 void discoveryBroadcast();
-typed(Treemap*, In6Addr, DiscoveryDiscoveredNode* restrict) discoveryDiscoveredNodes(); // TODO: rename
+unsigned discoveryInterfaceIndex();
+typed(Treemap*, In6Addr, DiscoveredNode* restrict) discoveryDiscoveredNodes(); // TODO: rename
 void discoveryQuit();

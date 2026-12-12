@@ -16,7 +16,7 @@ enum {
 };
 
 typedef struct xpacked {
-    long magic; // TODO: which port to connect to via tcp for each node? Fuck, need to agree on that or make udp "reliable" by ourselves
+    long magic;
     CryptoSignature globalSignature; // either global or admin's signature
 } DiscoveryBroadcastPacket;
 
@@ -24,11 +24,11 @@ static constexpr In6Addr MULTICAST_ADDR = {{.__u6_addr32 = {bswap(0xff020000), 0
 static constexpr int DISCOVERY_BROADCAST_PACKET_PAYLOAD_SIZE = sizeof(DiscoveryBroadcastPacket) - sizeof(CryptoSignature);
 
 static bool gInitialized = false;
-static int gListenerSocket = 0; // listens for others
+static int gListenerSocket = 0; // listens for others // TODO: do we actually need two sockets for this?
 static int gInquirerSocket = 0; // broadcasts
 static In6Addr gHostAddress = {};
 static unsigned gInterfaceIndex = 0;
-static typed(Treemap* restrict, In6Addr, DiscoveryDiscoveredNode* restrict) gDiscoveredNodesMap = nullptr;
+static typed(Treemap* restrict, In6Addr, DiscoveredNode* restrict) gDiscoveredNodesMap = nullptr;
 
 static typed(Vector*, Interface* restrict) queryInterfaces();
 static void createListener();
@@ -143,11 +143,12 @@ static bool isThisHost(const In6Addr* restrict const addr) {
 static void processReceivedDiscoveryBroadcast(const SockaddrIn6* restrict const addr, const DiscoveryBroadcastPacket* restrict const packet) {
     const ulong hash = hashValue(&addr->sin6_addr, sizeof(In6Addr));
 
-    DiscoveryDiscoveredNode* restrict previouslyFound;
+    DiscoveredNode* restrict previouslyFound;
     if ((previouslyFound = treemapSearchKey(gDiscoveredNodesMap, hash))) {
         printf("discovery previously found ignored %hu ", addr->sin6_port);
         printMemory(&addr->sin6_addr, 16, PRINT_MEMORY_MODE_IPV6, true);
 
+        previouslyFound->lastInteractionMillis = currentTimeMillis();
         assert(equals(&previouslyFound->address, &addr->sin6_addr, sizeof(In6Addr)));
         return;
     }
@@ -157,8 +158,9 @@ static void processReceivedDiscoveryBroadcast(const SockaddrIn6* restrict const 
     const bool verified = cryptoSignVerify(&packet->globalSignature, packet, DISCOVERY_BROADCAST_PACKET_PAYLOAD_SIZE, &globalSignPublicKey);
     credentialsZeroOutKeys(&globalSignPublicKey);
 
-    DiscoveryDiscoveredNode* restrict const node = malloc(sizeof *node);
+    DiscoveredNode* restrict const node = malloc(sizeof *node);
     node->address = addr->sin6_addr;
+    node->lastInteractionMillis = currentTimeMillis();
     node->verified = verified;
     treemapInsert(gDiscoveredNodesMap, hash, node);
 
@@ -222,15 +224,20 @@ void discoveryBroadcast() {
     ) == sizeof packet);
 }
 
+unsigned discoveryInterfaceIndex() {
+    return gInterfaceIndex;
+}
+
 static void* discoveredNodeCopy(const void* restrict const other) {
-    const DiscoveryDiscoveredNode* restrict const src = other;
-    DiscoveryDiscoveredNode* restrict const copy = malloc(sizeof *copy);
+    const DiscoveredNode* restrict const src = other;
+    DiscoveredNode* restrict const copy = malloc(sizeof *copy);
     copy->address = src->address;
+    copy->lastInteractionMillis = src->lastInteractionMillis;
     copy->verified = src->verified;
     return copy;
 }
 
-typed(Treemap*, In6Addr, DiscoveryDiscoveredNode* restrict) discoveryDiscoveredNodes() {
+typed(Treemap*, In6Addr, DiscoveredNode* restrict) discoveryDiscoveredNodes() {
     assert(gInitialized && networkInitialized());
     return treemapCopy(gDiscoveredNodesMap, discoveredNodeCopy);
 }

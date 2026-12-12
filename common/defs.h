@@ -63,6 +63,7 @@ typedef unsigned long ufast64;
 #define used [[gnu::used]]
 #define leaky(x) {__lsan_disable(); x __lsan_enable();}
 #define mayAlias __attribute__((__may_alias__)) // doesn't work with modern syntax
+#define checkSetFlag(x, y) ((x & y) == y)
 
 // or just xmemcpy(x, &(typeof(*x)) {__VA_ARGS__}, sizeof *x); in case this is a mess
 #define assignToStructWithConsts(x, ...) { \

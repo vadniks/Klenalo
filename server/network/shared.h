@@ -8,12 +8,16 @@
 #include <netdb.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <net/if.h>
 #include <asm-generic/socket.h>
 #include <sys/ioctl.h>
+// #include <sys/epoll.h>
+#include <poll.h>
 #include <unistd.h>
 #include <fcntl.h>
-#include <errno.h>
+#include <errno.h> // thread local
+#include <asm-generic/errno.h>
 #include "../../common/defs.h"
 
 enum {
@@ -37,3 +41,9 @@ typedef struct {
 } Interface;
 
 #define asSockaddrIn6(x) ((SockaddrIn6*) x)
+
+typedef struct {
+    In6Addr address;
+    ulong lastInteractionMillis; // through the network
+    bool verified;
+} DiscoveredNode;
