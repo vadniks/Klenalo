@@ -4,6 +4,8 @@
 
 #include "transport.h"
 
+// QUIC inspired application-level message-oriented transport protocol
+
 typedef enum : byte {
     XPACKET_TYPE_DATA,
     XPACKET_TYPE_ACKNOWLEDGE,
