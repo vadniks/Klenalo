@@ -47,3 +47,8 @@ typedef struct {
     ulong lastInteractionMillis; // through the network
     bool verified;
 } DiscoveredNode;
+
+typedef struct {
+    In6Addr address;
+    ushort port;
+} Endpoint;
