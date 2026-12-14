@@ -8,7 +8,7 @@
 #include "shared.h"
 
 void transportInit();
-ulong transportSend(int socket, void* restrict buffer, ulong size, const Endpoint* restrict const* restrict endpoints);
-#define transportSend(s, b, z, ...) transportSend(s, b, z, (const TransportEndpoint* restrict const[]) {__VA_ARGS__, nullptr})
+ulong transportSend(int socket, void* restrict buffer, ulong size, const Endpoint* restrict endpoints);
+#define transportSend(s, b, z, ...) transportSend(s, b, z, (const Endpoint restrict const[]) {__VA_ARGS__, {}})
 ulong transportReceive(int socket, void* restrict buffer, ulong size, Endpoint* restrict endpoint);
 void transportQuit();
