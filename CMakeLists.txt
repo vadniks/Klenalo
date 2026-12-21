@@ -156,6 +156,7 @@ add_compile_options(
     -Wno-auto-decl-extensions
     -Wno-gnu-union-cast
     -Wno-empty-translation-unit
+    -Wno-gnu-flexible-array-initializer
     # MSVC/Specific extensions for compatibility
     -fms-extensions
     -Wno-microsoft-anon-tag

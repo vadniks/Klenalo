@@ -124,7 +124,7 @@ void connectionsTryConnectToNodes(typed(Treemap* restrict const, In6Addr, Discov
             connection = malloc(sizeof *connection);
             connection->address = node->address;
             connection->socket = -1;
-            connection->lastInteractionMillis = node->lastInteractionMillis;
+            // connection->lastInteractionMillis = node->lastInteractionMillis;
             connection->connected = false;
             treemapInsert(gOurConnectionsMap, hash, connection);
         }
@@ -152,7 +152,7 @@ void connectionsTryConnectToNodes(typed(Treemap* restrict const, In6Addr, Discov
     treemapIterateEnd(iterator2);
 
     for (int i = 0; vectorSize(obsoleteConnectionsVector); i++)
-        treemapDelete(gOurConnectionsMap, (ulong) vectorGet(obsoleteConnectionsVector, i));
+        treemapRemove(gOurConnectionsMap, (ulong) vectorGet(obsoleteConnectionsVector, i));
 
     vectorDestroy(obsoleteConnectionsVector);
 }

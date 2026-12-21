@@ -36,6 +36,8 @@ bool networkInitialized() {
 // }
 
 void networkLoopBody() {
+    assert(gInitialized);
+
     static ulong lastDiscoveryListen = 0, lastDiscoveryBroadcast = 0/*, lastConnectionsEstablish, lastConnectionsListen*/;
     runPeriodically(&lastDiscoveryListen, DISCOVERY_LISTEN_PERIOD, discoveryListen);
     runPeriodically(&lastDiscoveryBroadcast, DISCOVERY_BROADCAST_PERIOD, discoveryBroadcast);

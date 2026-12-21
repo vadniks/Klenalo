@@ -7,9 +7,9 @@
 //#define TESTING
 
 #if __STDC_VERSION__ < 202311L /*C23*/ || !defined(__clang__) /*extensions*/ || !defined(__GNUC__) /*glibc*/ || \
-    !defined(__linux__) /*api*/ || !defined(_GNU_SOURCE) /*api*/ || !defined(__x86_64__) || !__LITTLE_ENDIAN__ || \
-    (defined(__WORDSIZE) && __WORDSIZE != 64 || false) || !defined(__LP64__) || \
-    !defined(__SSE4_2__) || !defined(__AVX2__) /* where's avx512, intel?! */ || !defined(__POPCNT__) || !defined(__BMI2__)
+    !defined(__linux__) /*api*/ || !defined(_GNU_SOURCE) /*api*/ || !defined(__x86_64__) || \
+    !__LITTLE_ENDIAN__ || !defined(__LP64__) /*long=pointer=64bits*/ || \
+    !defined(__SSE4_2__) || !defined(__AVX2__) /*where's fuckin' avx512, intel?!*/ || !defined(__POPCNT__) /*|| !defined(__BMI2__)*/
 #   error
 #endif
 
@@ -21,8 +21,8 @@ typedef unsigned long uintptr; // void* // TODO: replace void* in collections wi
 typedef __int128 octaword;
 typedef unsigned __int128 uoctaword;
 typedef unsigned char ufast8;
-typedef unsigned long ufast16;
-typedef unsigned long ufast32;
+typedef unsigned int ufast16;
+typedef unsigned int ufast32;
 typedef unsigned long ufast64;
 
 #define PROGRAM_NAME "Klenalo"
@@ -63,7 +63,10 @@ typedef unsigned long ufast64;
 #define used [[gnu::used]]
 #define leaky(x) {__lsan_disable(); x __lsan_enable();}
 #define mayAlias __attribute__((__may_alias__)) // doesn't work with modern syntax
-#define checkSetFlag(x, y) ((x & y) == y)
+#define checkSetFlag(x, y) ((x & y) == y) // or multiple ORed together flags at once
+#define setFlag(x, y) x |= y // same
+#define unsetFlag(x, y) x &= ~y // same
+#define xdeprecated [[deprecated]]
 
 // or just xmemcpy(x, &(typeof(*x)) {__VA_ARGS__}, sizeof *x); in case this is a mess
 #define assignToStructWithConsts(x, ...) { \

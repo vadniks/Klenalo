@@ -7,8 +7,11 @@
 #include "../../common/defs.h"
 #include "shared.h"
 
-void transportInit();
-ulong transportSend(int socket, void* restrict buffer, ulong size, const Endpoint* restrict endpoints);
+void transportInit(unsigned interfaceIndex);
+unsigned transportUpdateInternals(int socket); // returns how many retransmissions have been done
+int transportCreateSocket(In6Addr listenedAddress, int listenedPort); // both inquirer and listener
+void transportDiscoveryBroadcastReceived(const Endpoint* restrict endpoint);
+ushort transportSend(int socket, const void* restrict buffer, ushort size, const Endpoint* restrict endpoints);
 #define transportSend(s, b, z, ...) transportSend(s, b, z, (const Endpoint restrict const[]) {__VA_ARGS__, {}})
-ulong transportReceive(int socket, void* restrict buffer, ulong size, Endpoint* restrict endpoint);
+ushort transportReceive(int socket, void* restrict buffer, ushort size, Endpoint* restrict endpoint);
 void transportQuit();

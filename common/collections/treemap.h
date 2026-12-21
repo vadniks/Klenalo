@@ -16,10 +16,10 @@ int treemapCount(const Treemap* restrict map);
 int treemapIteratorSize(const Treemap* restrict map);
 Treemap* treemapCopy(const Treemap* restrict map, Duplicator duplicator);
 void treemapPrint(const Treemap* restrict map);
-bool treemapInsert(Treemap* restrict map, ulong key, void* restrict value); // returns false if a value with this key has already been inserted and the new value has just been discarded
+void* nullable treemapInsert(Treemap* restrict map, ulong key, void* restrict value); // returns the previously inserted value it any and discards the new value, returns null and inserts the value otherwise
 void* nullable treemapSearchKey(const Treemap* restrict map, ulong key);
 void* nullable treemapSearchMinOrMax(const Treemap* restrict map, bool minOrMax, ulong* nullable restrict key);
-void treemapDelete(Treemap* restrict map, ulong key);
+void treemapRemove(Treemap* restrict map, ulong key);
 void treemapIterateBegin(Treemap* restrict map, TreemapIterator* restrict iterator);
 #define treemapIterateBegin(x, y) treemapIterateBegin(x, (y = xalloca2(treemapIteratorSize(x))))
 void* nullable treemapIterate(TreemapIterator* restrict iterator); // iterates in order, assumed readonly - don't do any write operations while iterating

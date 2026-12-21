@@ -8,8 +8,11 @@
 #include <netdb.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
+#include <netinet/ip6.h>
+#include <netinet/udp.h>
 #include <netinet/tcp.h>
 #include <net/if.h>
+#include <arpa/inet.h>
 #include <asm-generic/socket.h>
 #include <sys/ioctl.h>
 #include <sys/epoll.h>
@@ -21,13 +24,15 @@
 #include "../../common/defs.h"
 
 enum {
-    MAX_UDP_PAYLOAD_SIZE = 1400,
-    MAX_TCP_PAYLOAD_SIZE = 1400
+    MAX_UDP_PAYLOAD_SIZE = 1400
 };
 
-typedef enum {
-    PACKET_MAGIC_DISCOVERY_BROADCAST
+typedef enum : ushort {
+    PACKET_MAGIC_DISCOVERY_BROADCAST = 0xf5a0,
+    PACKET_MAGIC_XPACKET = 0xfb23 // transport module's packet
 } PacketMagic;
+
+staticAssert(EWOULDBLOCK == EAGAIN);
 
 typedef struct sockaddr mayAlias Sockaddr;
 typedef struct sockaddr_in6 mayAlias SockaddrIn6;
@@ -44,7 +49,6 @@ typedef struct {
 
 typedef struct {
     In6Addr address;
-    ulong lastInteractionMillis; // through the network
     bool verified;
 } DiscoveredNode;
 

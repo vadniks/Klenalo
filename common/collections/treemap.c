@@ -229,7 +229,7 @@ static void insertFixup(Treemap* restrict const map, Node* restrict nullable z) 
     map->root->color = COLOR_BLACK;
 }
 
-bool treemapInsert(Treemap* restrict const map, const ulong key, void* restrict const value) {
+void* nullable treemapInsert(Treemap* restrict const map, const ulong key, void* restrict const value) {
     assert(map->count < MAX_SIZE && !map->iterating);
 
     Node* restrict x = map->root, * restrict y = nullptr;
@@ -238,7 +238,7 @@ bool treemapInsert(Treemap* restrict const map, const ulong key, void* restrict 
         y = x;
         if (key < x->key) x = x->left;
         else if (key > x->key) x = x->right;
-        else return false; // assert(false);
+        else return x->value; // return false; // assert(false);
     }
 
     Node* restrict const new = nodeCreate(map, key, value);
@@ -252,7 +252,7 @@ bool treemapInsert(Treemap* restrict const map, const ulong key, void* restrict 
     }
 
     insertFixup(map, new);
-    return true;
+    return nullptr;
 }
 
 static Node* nullable searchKey(const Treemap* restrict const map, const ulong key) {
@@ -352,7 +352,7 @@ static void deleteFixup(Treemap* restrict const map, Node* restrict nullable x) 
     setColorOf(x, COLOR_BLACK);
 }
 
-void treemapDelete(Treemap* restrict const map, const ulong key) {
+void treemapRemove(Treemap* restrict const map, const ulong key) {
     assert(!map->iterating);
 
     Node* restrict const found = searchKey(map, key);

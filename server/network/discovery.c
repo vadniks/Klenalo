@@ -5,10 +5,9 @@
 #include "../../common/crypto/crypto.h"
 #include "../../common/crypto/credentials.h"
 #include "../../common/collections/vector.h"
+#include "transport.h"
 #include "network.h"
 #include "discovery.h"
-
-staticAssert(EWOULDBLOCK == EAGAIN);
 
 enum {
     LISTENING_PORT = 8080,
@@ -16,7 +15,7 @@ enum {
 };
 
 typedef struct xpacked {
-    long magic;
+    ushort magic;
     CryptoSignature globalSignature; // either global or admin's signature
 } DiscoveryBroadcastPacket;
 
@@ -69,7 +68,7 @@ static typed(Vector*, Interface* restrict) queryInterfaces() {
             interface->index = if_nametoindex(interface->name);
             interface->mask = 0;
 
-            assert(treemapInsert(interfacesMap, hashValue(interface->name, sizeof interface->name), interface));
+            assert(!treemapInsert(interfacesMap, hashValue(interface->name, sizeof interface->name), interface));
         } else if (interfaceAddress->sa_family == AF_INET6) {
             Interface* restrict const interface = treemapSearchKey(interfacesMap, hashValue(ifa->ifa_name, sizeof interface->name));
 
@@ -103,6 +102,7 @@ static typed(Vector*, Interface* restrict) queryInterfaces() {
 static void createListener() {
     assert((gListenerSocket = socket(AF_INET6, SOCK_DGRAM | SOCK_NONBLOCK, IPPROTO_UDP)) >= 0);
     assert(!setsockopt(gListenerSocket, SOL_SOCKET, SO_REUSEADDR, anonVar(1), sizeof(int)));
+    assert(!setsockopt(gListenerSocket, IPPROTO_IPV6, IPV6_V6ONLY, anonVar(1), sizeof(int)));
 
     const SockaddrIn6 addr = {
         AF_INET6,
@@ -120,6 +120,7 @@ static void createListener() {
 static void createInquirer() {
     assert((gInquirerSocket = socket(AF_INET6, SOCK_DGRAM | SOCK_NONBLOCK, IPPROTO_UDP)) >= 0);
     assert(!setsockopt(gInquirerSocket, IPPROTO_IPV6, IPV6_MULTICAST_IF, &gInterfaceIndex, sizeof(unsigned)));
+    assert(!setsockopt(gInquirerSocket, IPPROTO_IPV6, IPV6_V6ONLY, anonVar(1), sizeof(int)));
 
     const SockaddrIn6 addr = {
         AF_INET6,
@@ -148,8 +149,9 @@ static void processReceivedDiscoveryBroadcast(const SockaddrIn6* restrict const 
         printf("discovery previously found ignored %hu ", addr->sin6_port);
         printMemory(&addr->sin6_addr, 16, PRINT_MEMORY_MODE_IPV6, true);
 
-        previouslyFound->lastInteractionMillis = currentTimeMillis();
         assert(equals(&previouslyFound->address, &addr->sin6_addr, sizeof(In6Addr)));
+
+        transportDiscoveryBroadcastReceived(&(Endpoint) {addr->sin6_addr, addr->sin6_port});
         return;
     }
 
@@ -160,13 +162,14 @@ static void processReceivedDiscoveryBroadcast(const SockaddrIn6* restrict const 
 
     DiscoveredNode* restrict const node = malloc(sizeof *node);
     node->address = addr->sin6_addr;
-    node->lastInteractionMillis = currentTimeMillis();
     node->verified = verified;
     treemapInsert(gDiscoveredNodesMap, hash, node);
 
     printf("discovery found %hu ", addr->sin6_port);
     printMemory(&addr->sin6_addr, 16, PRINT_MEMORY_MODE_IPV6, true);
 }
+
+// TODO: eventually remove nodes from the discoveredNodes, when transport reports this node no longer responds
 
 void discoveryListen() {
     assert(gInitialized && networkInitialized());
@@ -176,9 +179,9 @@ void discoveryListen() {
 
      while (true) {
          SockaddrIn6 addr;
-         memset(&addr, 0xff, sizeof addr);
          unsigned socklen = sizeof addr;
          readSize = (int) recvfrom(gListenerSocket, buffer, sizeof buffer, 0, (Sockaddr* restrict) &addr, &socklen);
+         assert(socklen == sizeof addr);
 
          if (readSize < 0 && errno == EWOULDBLOCK) break;
          else if (readSize < 0) assert(false);
@@ -212,7 +215,7 @@ void discoveryBroadcast() {
         gInquirerSocket,
         &packet,
         sizeof packet,
-        0,
+        MSG_CONFIRM | MSG_DONTROUTE, // don't check destination's reachability and don't use default gateway for routing
         (Sockaddr* restrict) &(SockaddrIn6) {
             AF_INET6,
             bswap((ushort) LISTENING_PORT),
@@ -232,7 +235,6 @@ static void* discoveredNodeCopy(const void* restrict const other) {
     const DiscoveredNode* restrict const src = other;
     DiscoveredNode* restrict const copy = malloc(sizeof *copy);
     copy->address = src->address;
-    copy->lastInteractionMillis = src->lastInteractionMillis;
     copy->verified = src->verified;
     return copy;
 }
