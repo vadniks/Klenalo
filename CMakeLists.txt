@@ -2,6 +2,8 @@
 # This file is part of the Klenalo Project
 # SPDX-License-Identifier: AGPL-3.0-only
 
+# TODO: (C) 2025-2026
+
 cmake_minimum_required(VERSION 4.3)
 set(CMAKE_C_COMPILER "clang")
 set(CMAKE_LINKER_TYPE LLD)
@@ -17,7 +19,7 @@ if(NOT CMAKE_C_COMPILER_ID STREQUAL "Clang")
 endif()
 
 link_libraries(
-    libsodium.a # gtest or cmocka, ini-files-reader-writer, compression
+    libclang_rt.asan.a libsodium.a # gtest or cmocka, ini-files-reader-writer, compression
 )
 
 add_compile_options(
@@ -193,7 +195,7 @@ add_link_options(-flto=full -fuse-ld=ld.lld -fsanitize=undefined -fsanitize=addr
 
 set(LIB_THIRD_PARTY thirdParty)
 file(GLOB_RECURSE THIRD_PARTY_SOURCES CONFIGURE_DEPENDS thirdParty/*)
-add_library(${LIB_THIRD_PARTY} ${THIRD_PARTY_SOURCES})
+add_library(${LIB_THIRD_PARTY} STATIC ${THIRD_PARTY_SOURCES}) # don't work with SHARED
 target_compile_options(${LIB_THIRD_PARTY} PRIVATE -fPIC -fpic)
 target_link_options(${LIB_THIRD_PARTY} PRIVATE -pic)
 

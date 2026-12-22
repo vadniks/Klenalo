@@ -97,8 +97,25 @@ static void sendPacket(const int socket, const Endpoint* restrict const endpoint
     assert(bytesSent == packetSize); // TODO: temp
 }
 
+static void enqueueReadyPacketBody(Peer* restrict const peer, const XPacket* restrict const packet) {
+    XPacketBody* restrict const body = malloc(sizeof *body + packet->size);
+    body->size = packet->size;
+    memcpy(body->body, packet->body, body->size);
+
+    dequeQueuePush(peer->readyQueue, body);
+    peer->receiveSequence++; // TODO: what to do on overflow? ...which is hardly possible to ever happen though due to huge numeric maximum
+}
+
 static void reorderBufferedPackets(Peer* restrict const peer) {
-    // same as inside receive?
+    while (true) {
+        if (!vectorSize(peer->outOfOrderBuffer)) break;
+
+        const XPacket* restrict const reordered = vectorGet(peer->outOfOrderBuffer, 0); // TODO: replace with queue
+        if (reordered->sequence != peer->receiveSequence) break;
+
+        enqueueReadyPacketBody(peer, reordered);
+        vectorRemove(peer->outOfOrderBuffer, 0);
+    }
 }
 
 unsigned transportUpdateInternals(const int socket) {
@@ -252,46 +269,17 @@ static void processNack(const int socket, const Peer* restrict const peer, const
     }
 }
 
-static Compared xpacketComparator(const void* restrict const a, const void* restrict const b) {
-    const XPacket* const aa = a, * const bb = b;
-    return aa->sequence < bb->sequence
-        ? COMPARED_LESS
-        : aa->sequence > bb->sequence
-            ? COMPARED_GREATER
-            : COMPARED_EQUAL;
-}
-
-static void enqueueReadyPacketBody(Peer* restrict const peer, const XPacket* restrict const packet) {
-    XPacketBody* restrict const body = malloc(sizeof *body + packet->size);
-    body->size = packet->size;
-    memcpy(body->body, packet->body, body->size);
-
-    dequeQueuePush(peer->readyQueue, body);
-    peer->receiveSequence++; // TODO: what to do on overflow? ...which is hardly possible to ever happen though due to huge numeric maximum
-}
-
 static void processDataPacket(Peer* restrict const peer, const XPacket* restrict const packet) {
     assert(packet->size);
 
-    if (packet->sequence == peer->receiveSequence) { // in order, expected
+    if (packet->sequence == peer->receiveSequence) // in order, expected
         enqueueReadyPacketBody(peer, packet);
-
-        while (true) {
-            if (!vectorSize(peer->outOfOrderBuffer)) break;
-
-            XPacket* restrict const reordered = vectorGet(peer->outOfOrderBuffer, 0);
-            if (reordered->sequence != peer->receiveSequence) break;
-
-            enqueueReadyPacketBody(peer, reordered);
-            vectorRemove(peer->outOfOrderBuffer, 0); // TODO: replace with queue
-        }
-    } else if (packet->sequence > peer->receiveSequence) { // out of order, expected ones are missed
+    else if (packet->sequence > peer->receiveSequence) { // out of order, expected ones are missed
         const ushort copySize = sizeof(XPacket) + packet->size;
         XPacket* restrict const copy = malloc(copySize);
         memcpy(copy, packet, copySize);
 
         vectorAddBack(peer->outOfOrderBuffer, copy);
-        // vectorQSort(peer->outOfOrderBuffer, xpacketComparator);
     } else ; // retransmitted, ignore here
 }
 
