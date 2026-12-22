@@ -103,6 +103,7 @@ static void createListener() {
     assert((gListenerSocket = socket(AF_INET6, SOCK_DGRAM | SOCK_NONBLOCK, IPPROTO_UDP)) >= 0);
     assert(!setsockopt(gListenerSocket, SOL_SOCKET, SO_REUSEADDR, anonVar(1), sizeof(int)));
     assert(!setsockopt(gListenerSocket, IPPROTO_IPV6, IPV6_V6ONLY, anonVar(1), sizeof(int)));
+    assert(!setsockopt(gListenerSocket, IPPROTO_IPV6, IPV6_DONTFRAG, anonVar(1), sizeof(int)));
 
     const SockaddrIn6 addr = {
         AF_INET6,
@@ -121,6 +122,7 @@ static void createInquirer() {
     assert((gInquirerSocket = socket(AF_INET6, SOCK_DGRAM | SOCK_NONBLOCK, IPPROTO_UDP)) >= 0);
     assert(!setsockopt(gInquirerSocket, IPPROTO_IPV6, IPV6_MULTICAST_IF, &gInterfaceIndex, sizeof(unsigned)));
     assert(!setsockopt(gInquirerSocket, IPPROTO_IPV6, IPV6_V6ONLY, anonVar(1), sizeof(int)));
+    assert(!setsockopt(gInquirerSocket, IPPROTO_IPV6, IPV6_DONTFRAG, anonVar(1), sizeof(int)));
 
     const SockaddrIn6 addr = {
         AF_INET6,
@@ -215,7 +217,7 @@ void discoveryBroadcast() {
         gInquirerSocket,
         &packet,
         sizeof packet,
-        MSG_CONFIRM | MSG_DONTROUTE, // don't check destination's reachability and don't use default gateway for routing
+        MSG_NOSIGNAL | MSG_DONTROUTE | MSG_CONFIRM, // don't raise signals on failures (although it's for tcp only) and don't use default gateway for routing and don't check destination's reachability
         (Sockaddr* restrict) &(SockaddrIn6) {
             AF_INET6,
             bswap((ushort) LISTENING_PORT),

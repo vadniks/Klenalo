@@ -11,7 +11,8 @@ void transportInit(unsigned interfaceIndex);
 unsigned transportUpdateInternals(int socket); // returns how many retransmissions have been done
 int transportCreateSocket(In6Addr listenedAddress, int listenedPort); // both inquirer and listener
 void transportDiscoveryBroadcastReceived(const Endpoint* restrict endpoint);
-ushort transportSend(int socket, const void* restrict buffer, ushort size, const Endpoint* restrict endpoints);
+unsigned transportSend(int socket, const void* restrict buffer, ushort size, const Endpoint* restrict endpoints); // returns number of successful sendings
 #define transportSend(s, b, z, ...) transportSend(s, b, z, (const Endpoint restrict const[]) {__VA_ARGS__, {}})
-ushort transportReceive(int socket, void* restrict buffer, ushort size, Endpoint* restrict endpoint);
+bool transportHasPendingReceivedPackets(int socket); // returns true whenever there's smth to give, even when they're still not ready to be handed out
+ushort transportReceive(int socket, void* restrict buffer, ushort size, Endpoint* restrict endpoint); // actually size is expected to be XPACKET_BODY_MAX_SIZE
 void transportQuit();

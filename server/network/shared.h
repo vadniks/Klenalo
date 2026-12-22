@@ -14,12 +14,13 @@
 #include <net/if.h>
 #include <arpa/inet.h>
 #include <asm-generic/socket.h>
+#include <linux/sockios.h>
 #include <sys/ioctl.h>
 #include <sys/epoll.h>
 #include <poll.h>
 #include <unistd.h>
 #include <fcntl.h>
-#include <errno.h> // thread local
+#include <errno.h>
 #include <asm-generic/errno.h>
 #include "../../common/defs.h"
 

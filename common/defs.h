@@ -157,3 +157,4 @@ void xsleep(ulong millis);
 
 // ReSharper disable once CppUnusedIncludeDirective
 #include <iso646.h>
+#include <x86intrin.h>
