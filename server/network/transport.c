@@ -127,19 +127,43 @@ static void reorderBufferedPackets(Peer* restrict const peer) {
     }
 }
 
-static void checkOnMissingPackets(const Peer* restrict const peer, const ulong timestamp) {
+static void requestMissingPackets(const int socket, const Peer* restrict const peer, typed(const Vector* restrict const, unsigned) sequencesToRequest) {
+    const ushort count = (ushort) vectorSize(sequencesToRequest), bodySize = count * sizeof(unsigned);
+    assert(bodySize <= XPACKET_BODY_MAX_SIZE);
+
+    XPacket* restrict const packet = xalloca2(sizeof(XPacket) + bodySize);
+    packet->magic = PACKET_MAGIC_XPACKET;
+    packet->sequence = peer->sendSequence; // doesn't actually matter
+    packet->flags = XPACKET_FLAG_NACK;
+    packet->size = bodySize;
+    memset(packet->body, 0, bodySize);
+
+    for (int i = 0; i < count && i * sizeof(unsigned) < XPACKET_BODY_MAX_SIZE; i++)
+        ((unsigned*) packet->body)[i] = (unsigned) (ulong) vectorGet(sequencesToRequest, i);
+
+    sendPacket(socket, &peer->endpoint, packet);
+}
+
+static void checkOnMissingPackets(const int socket, const Peer* restrict const peer, const ulong timestamp) {
+    typed(Vector* restrict const, unsigned) sequencesToRequest = vectorCreate(nullptr);
+
     for (int i = 0; i < vectorSize(peer->missingSequences); i++) {
         // if a missing packet hasn't been received long enough - abandon it and report unrecoverable loss to the client - hardly ever possible to happen in a functional network - optimistic strategy
         MissingSequence* restrict const sequence = vectorGet(peer->missingSequences, i);
-        if (timestamp - sequence->requestedAt < MISSING_PACKET_TIMEOUT) continue;
+        if (timestamp - sequence->requestedAt < MISSING_PACKET_TIMEOUT) {
+            if (i <= XPACKET_BODY_MAX_SIZE / (int) sizeof(unsigned))
+                vectorAddBack(sequencesToRequest, (void*) (ulong) sequence->sequence); // TODO: optimize
+            continue;
+        }
 
         vectorRemove(peer->missingSequences, i); // TODO: can actually cause problems us index gets updated here - might skip last or next item inside the vector, check these cases everywhere
         printf("packet with sequence %u abandoned\n", sequence->sequence); // TODO: temp
         // TODO: inside receive it should wait until all missing packet (lost in different times) have been received or until they have been abandoned - in that case receive should skip it and present the rest (descendants)
     }
-}
 
-// paused at Dropping descendants – all packets with sequence numbers
+    requestMissingPackets(socket, peer, sequencesToRequest);
+    vectorDestroy(sequencesToRequest);
+}
 
 unsigned transportUpdateInternals(const int socket) {
     assert(gInitialized);
@@ -152,7 +176,7 @@ unsigned transportUpdateInternals(const int socket) {
     Peer* restrict peer;
     while ((peer = treemapIterate(iterator))) {
         reorderBufferedPackets(peer);
-        checkOnMissingPackets(peer, timestamp);
+        checkOnMissingPackets(socket, peer, timestamp);
 
         if (timestamp - peer->lastActivity >= PEER_MAX_INACTIVE)
             vectorAddBack(peersHashesToRemove, (void*) hashValue(&peer->endpoint, sizeof(Endpoint)));
