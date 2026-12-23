@@ -138,7 +138,7 @@ char* strncpy(char* restrict dest, const char* restrict src, ulong n);
 void __lsan_disable();
 void __lsan_enable();
 
-typedef byte Vec16ub [[gnu::vector_size(16), gnu::aligned(1)]]; // octaword unaligned xmm (sse) vector[1-16] of 16 bytes represented just as bytes
+typedef byte Vec16ub [[gnu::vector_size(16), gnu::aligned(1)]]; // octaword unaligned xmm (sse4) vector[1-16] of 16 bytes represented just as bytes
 typedef long Vec16uq [[gnu::vector_size(16), gnu::aligned(1)]]; // vector[1-2] of 2 packed quadwords (longs)
 
 typedef byte Vec32ub [[gnu::vector_size(32), gnu::aligned(1)]]; // hexadecaword ymm (avx2)
