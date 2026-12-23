@@ -1,8 +1,6 @@
-# Copyright (C) 2026 Vadim Nikolaev (https://github.com/vadniks)
+# Copyright (C) 2024-2026 Vadim Nikolaev (https://github.com/vadniks)
 # This file is part of the Klenalo Project
 # SPDX-License-Identifier: AGPL-3.0-only
-
-# TODO: (C) 2025-2026
 
 cmake_minimum_required(VERSION 4.3)
 set(CMAKE_C_COMPILER "clang")
