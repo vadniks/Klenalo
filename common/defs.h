@@ -31,6 +31,8 @@ typedef unsigned long ufast64;
 // everything (function return types, function parameter type, struct field type) that isn't marked with nullable is considered to be non-null
 #define nullable _Nullable
 
+// everywhere in the project time related stuff is in milliseconds unless otherwise stated
+
 // if argument of particular function is like ..., bool cond1OrCond2, ... then the logic would be to evaluate either the cond1 or cond2 in the fallowing fashion: cond1OrCond2=true -> cond1, cond1OrCond2=false -> cond2 and vice versa; for the use with if-else
 
 #define min(x, y) ((x) < (y) ? (x) : (y))
@@ -60,7 +62,7 @@ typedef unsigned long ufast64;
     short: __builtin_bswap16, unsigned short: __builtin_bswap16, \
     int: __builtin_bswap32, unsigned int: __builtin_bswap32, \
     long: __builtin_bswap64, unsigned long: __builtin_bswap64)(x)
-#define used [[gnu::used]]
+#define xused [[gnu::used]]
 #define leaky(x) {__lsan_disable(); x __lsan_enable();}
 #define mayAlias __attribute__((__may_alias__)) // doesn't work with modern syntax
 #define checkSetFlag(x, y) ((x & y) == y) // or multiple ORed together flags at once
@@ -136,6 +138,7 @@ char* strncpy(char* restrict dest, const char* restrict src, ulong n);
 void __lsan_disable();
 void __lsan_enable();
 
+// TODO: rename vecANY* to VecANY* (starts with uppercase) so to mark them as objects and to distinguish from primitives
 typedef byte vec16ub [[gnu::vector_size(16), gnu::aligned(1)]]; // octaword unaligned xmm (sse) vector[1-16] of 16 bytes represented just as bytes
 typedef short vec16uw [[gnu::vector_size(16), gnu::aligned(1)]]; // vector[1-8] of 8 packed words (shorts)
 typedef int vec16ul [[gnu::vector_size(16), gnu::aligned(1)]]; // vector[1-4] of 4 packed longwords (ints)

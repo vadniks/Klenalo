@@ -32,8 +32,15 @@ typedef struct {
     XPacketBody;
 } Retransmittee;
 
+typedef struct {
+    unsigned sequence;
+    ulong requestedAt;
+} MissingSequence;
+
 enum {
-    XPACKET_BODY_MAX_SIZE = MAX_UDP_PAYLOAD_SIZE - sizeof(XPacket)
+    XPACKET_BODY_MAX_SIZE = MAX_UDP_PAYLOAD_SIZE - sizeof(XPacket),
+    MISSING_PACKET_TIMEOUT = 1000,
+    PEER_MAX_INACTIVE = 5000
 };
 
 typedef struct {
@@ -43,6 +50,7 @@ typedef struct {
     typed(Vector* restrict, Retransmittee* restrict) retransmissionBuffer;
     typed(Vector* restrict, XPacket* restrict) outOfOrderBuffer;
     typed(Deque* restrict, XPacketBody* restrict) readyQueue;
+    typed(Vector* restrict, MissingSequence* restrict) missingSequences;
 } Peer;
 
 static constexpr Endpoint EMPTY_ENDPOINT = {};
@@ -56,6 +64,7 @@ static void freePeer(void* restrict const object) {
     vectorDestroy(peer->retransmissionBuffer);
     vectorDestroy(peer->outOfOrderBuffer);
     dequeDestroy(peer->readyQueue);
+    vectorDestroy(peer->missingSequences);
     free(peer);
 }
 
@@ -118,15 +127,41 @@ static void reorderBufferedPackets(Peer* restrict const peer) {
     }
 }
 
+static void checkOnMissingPackets(const Peer* restrict const peer, const ulong timestamp) {
+    for (int i = 0; i < vectorSize(peer->missingSequences); i++) {
+        // if a missing packet hasn't been received long enough - abandon it and report unrecoverable loss to the client - hardly ever possible to happen in a functional network - optimistic strategy
+        MissingSequence* restrict const sequence = vectorGet(peer->missingSequences, i);
+        if (timestamp - sequence->requestedAt < MISSING_PACKET_TIMEOUT) continue;
+
+        vectorRemove(peer->missingSequences, i); // TODO: can actually cause problems us index gets updated here - might skip last or next item inside the vector, check these cases everywhere
+        printf("packet with sequence %u abandoned\n", sequence->sequence); // TODO: temp
+        // TODO: inside receive it should wait until all missing packet (lost in different times) have been received or until they have been abandoned - in that case receive should skip it and present the rest (descendants)
+    }
+}
+
+// paused at Dropping descendants – all packets with sequence numbers
+
 unsigned transportUpdateInternals(const int socket) {
     assert(gInitialized);
+    const ulong timestamp = currentTimeMillis();
+
+    typed(Vector* restrict const, ulong) peersHashesToRemove = vectorCreate(nullptr);
 
     TreemapIterator* restrict iterator;
     treemapIterateBegin(gPeers, iterator);
     Peer* restrict peer;
-    while ((peer = treemapIterate(iterator)))
+    while ((peer = treemapIterate(iterator))) {
         reorderBufferedPackets(peer);
+        checkOnMissingPackets(peer, timestamp);
+
+        if (timestamp - peer->lastActivity >= PEER_MAX_INACTIVE)
+            vectorAddBack(peersHashesToRemove, (void*) hashValue(&peer->endpoint, sizeof(Endpoint)));
+    }
     treemapIterateEnd(iterator);
+
+    for (int i = 0; i < vectorSize(peersHashesToRemove); i++)
+        treemapRemove(gPeers, (ulong) vectorGet(peersHashesToRemove, i));
+    vectorDestroy(peersHashesToRemove);
 
     return 0;
 }
@@ -165,6 +200,7 @@ static Peer* findOrAddPeer(const Endpoint* restrict const endpoint) {
         peer->retransmissionBuffer = vectorCreate(free);
         peer->outOfOrderBuffer = vectorCreate(free);
         peer->readyQueue = dequeCreate(free);
+        peer->missingSequences = vectorCreate(free);
         treemapInsert(gPeers, hash, peer);
     }
 
@@ -253,17 +289,18 @@ static void processNack(const int socket, const Peer* restrict const peer, const
 
     for (ushort i = 0; i < packet->size; i += sizeof(unsigned)) {
         const unsigned missingSequence = *(unsigned*) (packet->body + i);
-
-        for (int j = 0; j < vectorSize(peer->retransmissionBuffer); j++) {
-            const Retransmittee* restrict const retransmittee = vectorGet(peer->retransmissionBuffer, j);
+        for (int j = 0; j < vectorSize(peer->retransmissionBuffer); j++) { // TODO: retransmitted packets are never deleted, remove a packet from the retransmission buffer after either a timeout or after certain amount of consecutive packets has been retransmitted or after the receiveSequence has become bigger by N or when retransmitte's sentAt has timed out
+            Retransmittee* restrict const retransmittee = vectorGet(peer->retransmissionBuffer, j);
             if (retransmittee->sequence != missingSequence) continue; // TODO: replace vector with treemap
 
-            XPacket* restrict const packet2 = xalloca2(sizeof(XPacket) + retransmittee->size);
+            XPacket* restrict const packet2 = xalloca2(sizeof(XPacket) + retransmittee->size); // TODO: if a requested retransmitted packet is absent - nothing would happen here but a recipient/inquirer would never receive it and thus it needs to eventually mark the packet as lost and possibly mark this peer as not responding
             packet2->magic = PACKET_MAGIC_XPACKET;
             packet2->sequence = retransmittee->sequence;
             packet2->flags = XPACKET_FLAG_RETRANSMITTED;
             packet2->size = retransmittee->size;
             memcpy(packet2->body, retransmittee->body, packet2->size);
+
+            retransmittee->sentAt = currentTimeMillis(); // TODO: update lastActivity and sentAt where relevant
             sendPacket(socket, &peer->endpoint, packet2);
         }
     }
@@ -279,9 +316,19 @@ static void processDataPacket(Peer* restrict const peer, const XPacket* restrict
         XPacket* restrict const copy = malloc(copySize);
         memcpy(copy, packet, copySize);
 
-        vectorAddBack(peer->outOfOrderBuffer, copy);
+        vectorAddBack(peer->outOfOrderBuffer, copy); // TODO: we never *send* nacks and no actual misses detection; periodically send them in the background in updateInternals()
+
+        const ulong timestamp = currentTimeMillis();
+        for (unsigned i = peer->receiveSequence; i < packet->sequence; i++) {
+            MissingSequence* restrict const sequence = malloc(sizeof *sequence);
+            sequence->sequence = i;
+            sequence->requestedAt = timestamp;
+            vectorAddBack(peer->missingSequences, sequence);
+        }
     } else ; // retransmitted, ignore here
 }
+
+// TODO: we never remove peers, never drop connections, due to lastActivity, sentAt timeouts or retries exhaustion
 
 ushort transportReceive(const int socket, void* restrict const buffer, const ushort size, Endpoint* restrict const endpoint) {
     assert(gInitialized && size <= XPACKET_BODY_MAX_SIZE);
@@ -292,11 +339,12 @@ ushort transportReceive(const int socket, void* restrict const buffer, const ush
     const ushort bytesRead = receivePacket(socket, endpoint, packet, XPACKET_BODY_MAX_SIZE);
 
     Peer* restrict const peer = findOrAddPeer(endpoint);
+    peer->lastActivity = currentTimeMillis();
 
     // if (!bytesRead) {} // nothing has been read, skip or return 0
     if (bytesRead) {
         if (packet->magic == PACKET_MAGIC_DISCOVERY_BROADCAST) // TODO: these sockets are not joined into multicast group so they wouldn't ever receive broadcasts/multicasts - remove
-            peer->lastActivity = currentTimeMillis();
+            ; // nothing needed - lastActivity has already been updated
         else if (checkSetFlag(packet->flags, XPACKET_FLAG_NACK))
             processNack(socket, peer, packet); // TODO: try to receive a packet until it's actual data packet and loop while packets are nacks or else nonzero (ignore)
         else
