@@ -145,11 +145,7 @@ typedef byte Vec32ub [[gnu::vector_size(32), gnu::aligned(1)]]; // hexadecaword 
 
 typedef byte Vec64ub [[gnu::vector_size(64), gnu::aligned(1)]]; // duotrigintaword zmm (avx512)
 
-void runPeriodically(
-    ulong* restrict lastRunMillis,
-    int periodMillis,
-    void (* action)(void)
-);
+void runPeriodically(ulong* restrict lastRunMillis, int periodMillis, void (* action)(void));
 
 void xsleep(ulong millis);
 
