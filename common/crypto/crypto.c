@@ -19,12 +19,12 @@ staticAssert(
         (crypto_box_PUBLICKEYBYTES == crypto_kx_SESSIONKEYBYTES) &
         (crypto_box_PUBLICKEYBYTES == crypto_secretstream_xchacha20poly1305_KEYBYTES) &
         (crypto_box_PUBLICKEYBYTES == crypto_kdf_hkdf_sha256_KEYBYTES) &
-        (CRYPTO_KEY_SIZE == sizeof(vec32ub)) &
+        (CRYPTO_KEY_SIZE == sizeof(Vec32ub)) &
     (SIGN_SECRET_KEY_SIZE == crypto_sign_SECRETKEYBYTES) &
-        (SIGN_SECRET_KEY_SIZE == sizeof(vec64ub)) &
+        (SIGN_SECRET_KEY_SIZE == sizeof(Vec64ub)) &
     (CRYPTO_SIGNATURE_SIZE == crypto_sign_BYTES) &
         (crypto_sign_BYTES == crypto_sign_SECRETKEYBYTES) &
-        (CRYPTO_SIGNATURE_SIZE == sizeof(vec64ub)) /*&
+        (CRYPTO_SIGNATURE_SIZE == sizeof(Vec64ub)) /*&
     (CRYPTO_SEAL_SIZE == crypto_box_SEALBYTES) &
     (CRYPTO_STREAM_CODER_SIZE == sizeof(crypto_secretstream_xchacha20poly1305_state)) &
     (CRYPTO_STREAM_HEADER_SIZE == crypto_secretstream_xchacha20poly1305_HEADERBYTES) &

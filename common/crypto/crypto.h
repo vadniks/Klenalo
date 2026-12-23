@@ -30,7 +30,7 @@ enum {
 // don't try to access non-data fields in the more-than-one-field structures from the outside of this module -
 // the actual memory layout isn't necessarily the same as the implementation's documentation doesn't fully describe these details
 
-typedef vec32ub CryptoKey;
+typedef Vec32ub CryptoKey;
 
 //
 
@@ -41,7 +41,7 @@ void cryptoZeroMemory(void* restrict memory, int size);
 
 // signature
 
-typedef vec64ub CryptoSignature;
+typedef Vec64ub CryptoSignature;
 
 // TODO: not post quantum either(
 void cryptoSignKeypair(CryptoKey* restrict publicKey, CryptoKey* restrict secretKey);
@@ -56,7 +56,7 @@ bool cryptoExchangeKey(CryptoKey* restrict key, const CryptoKey* restrict public
 
 // key expansion
 
-typedef vec16ub CryptoKeyContext;
+typedef Vec16ub CryptoKeyContext;
 
 typedef struct xpacked {
     CryptoKey sendKey, receiveKey;

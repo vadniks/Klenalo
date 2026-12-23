@@ -12,7 +12,7 @@ typedef struct xpacked {
     ulong validSince; // milliseconds since epoch
     ulong validUntil; // same
     bool admin; // other nodes trust this flag only this certificate has been signed with the predefined (for each system of nodes) admin's secret sign key, public key counterpart is possessed by each node in the system
-    vec16ub ownerAddress;
+    Vec16ub ownerAddress;
     CryptoKey encryptionKey; // secret key to encrypt, but without the hidden public key it's impossible to decrypt
     CryptoSignature hostSignature; // host's own signature (standard/self-generated or admin/predefined)
     CryptoSignature globalSignature; // global system signature as in PingPacket everyone in the system trusts

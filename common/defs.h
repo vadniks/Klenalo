@@ -138,17 +138,12 @@ char* strncpy(char* restrict dest, const char* restrict src, ulong n);
 void __lsan_disable();
 void __lsan_enable();
 
-// TODO: rename vecANY* to VecANY* (starts with uppercase) so to mark them as objects and to distinguish from primitives
-typedef byte vec16ub [[gnu::vector_size(16), gnu::aligned(1)]]; // octaword unaligned xmm (sse) vector[1-16] of 16 bytes represented just as bytes
-typedef short vec16uw [[gnu::vector_size(16), gnu::aligned(1)]]; // vector[1-8] of 8 packed words (shorts)
-typedef int vec16ul [[gnu::vector_size(16), gnu::aligned(1)]]; // vector[1-4] of 4 packed longwords (ints)
-typedef long vec16uq [[gnu::vector_size(16), gnu::aligned(1)]]; // vector[1-2] of 2 packed quadwords (longs)
+typedef byte Vec16ub [[gnu::vector_size(16), gnu::aligned(1)]]; // octaword unaligned xmm (sse) vector[1-16] of 16 bytes represented just as bytes
+typedef long Vec16uq [[gnu::vector_size(16), gnu::aligned(1)]]; // vector[1-2] of 2 packed quadwords (longs)
 
-typedef byte vec32ub [[gnu::vector_size(32), gnu::aligned(1)]]; // hexadecaword ymm (avx2)
+typedef byte Vec32ub [[gnu::vector_size(32), gnu::aligned(1)]]; // hexadecaword ymm (avx2)
 
-typedef byte vec64ub [[gnu::vector_size(64), gnu::aligned(1)]]; // duotrigintaword zmm (avx512)
-
-bool compareXmmVectors(vec16uq vec1, vec16uq vec2);
+typedef byte Vec64ub [[gnu::vector_size(64), gnu::aligned(1)]]; // duotrigintaword zmm (avx512)
 
 void runPeriodically(
     ulong* restrict lastRunMillis,
