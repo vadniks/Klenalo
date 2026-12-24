@@ -7,7 +7,7 @@
 #include "../../common/collections/vector.h"
 #include "transport.h"
 
-// QUIC, MTP inspired application-level message-oriented point-to-multipoint-like transport protocol
+// QUIC, MTP inspired application-level message-oriented point-to-multipoint-like mesh-network transport protocol
 
 typedef struct xpacked {
     ushort size;
@@ -115,17 +115,22 @@ static void enqueueReadyPacketBody(Peer* restrict const peer, const XPacket* res
     peer->receiveSequence++; // TODO: what to do on overflow? ...which is hardly possible to ever happen though due to huge numeric maximum
 }
 
-static void reorderBufferedPackets(Peer* restrict const peer) {
+static void reorderBufferedPackets(Peer* restrict const peer) { // TODO: move to receive()
     while (true) {
-        if (!vectorSize(peer->outOfOrderBuffer)) break;
+        if (!vectorSize(peer->outOfOrderBuffer)) break; // TODO: sort readyQueue via qsort()
 
         const XPacket* restrict const reordered = vectorGet(peer->outOfOrderBuffer, 0); // TODO: replace with queue
-        if (reordered->sequence != peer->receiveSequence) break;
+        if (reordered->sequence != peer->receiveSequence) break; // TODO: continue? - how would it stop then...
 
         enqueueReadyPacketBody(peer, reordered);
         vectorRemove(peer->outOfOrderBuffer, 0);
     }
+    // TODO: qsort(readyQueue)
 }
+
+// paused at The updated protocol is a reliable, order‑preserving UDP transport that uses
+
+// TODO: finite retries count
 
 static void requestMissingPackets(const int socket, const Peer* restrict const peer, typed(const Vector* restrict const, unsigned) sequencesToRequest) {
     const ushort count = (ushort) vectorSize(sequencesToRequest), bodySize = count * sizeof(unsigned);
@@ -145,8 +150,6 @@ static void requestMissingPackets(const int socket, const Peer* restrict const p
 }
 
 // TODO: delete buffered packets for retransmission after a certain timeout - make them fade with time
-
-// paused at Instead, when the receiver detects that a packet is missing in its expected sequence, it asks for that specific packet.
 
 static void checkOnMissingPackets(const int socket, const Peer* restrict const peer, const ulong timestamp) {
     typed(Vector* restrict const, unsigned) sequencesToRequest = vectorCreate(nullptr);
