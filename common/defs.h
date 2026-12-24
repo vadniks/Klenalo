@@ -95,7 +95,7 @@ typedef enum : int /* not char for compatibility with stdlib's bsearch and qsort
 
 typedef Compared (* Comparator)(const void* restrict, const void* restrict); // a=first < b=second : negative, a = b : zero, a > b : positive; the parameters are actually meant to be void** - they're pointers to the values (which are pointers to smth too), left as single pointers for compatibility standard library; the first argument is always a pointer to the next value in the container (iterated) and the second one is the value supplied as the key (use &(<arg>) to put a pointer to it)
 
-void syslog(int priority, const char* format, ...); // NOLINT(*-redundant-declaration, *-inconsistent-declaration-parameter-name)
+void syslog(int priority, const char* format, ...);
 #define log(x, y) syslog(7, x, y) // LOG_DEBUG
 
 typedef enum {

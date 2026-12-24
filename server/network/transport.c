@@ -35,13 +35,18 @@ typedef struct {
 typedef struct {
     unsigned sequence;
     ulong discoveredAt;
+    unsigned retries;
 } MissingSequence;
 
 enum {
     XPACKET_BODY_MAX_SIZE = MAX_UDP_PAYLOAD_SIZE - sizeof(XPacket), // so the kernel's networking impl could send a packet inside a datagram atomically without fragmentation
     MISSING_PACKET_TIMEOUT = 1000,
-    PEER_MAX_INACTIVE = 5000
+    PEER_MAX_INACTIVE = 5000,
+    MISSING_PACKET_MAX_RETRIES = 3
 };
+
+// TODO: for the future groups: multicast send a group message (encrypted) to everyone (or to members of a ipv6's multicast group) so each one could get it simultaneously - so here we're gonna need to implement multicast and not only just-everyone-in-a-subnet
+// TODO: and also - so neighbours could retransmit a message missed by someone - not only the original sender - gossip mechanics (gossip based reliable broadcast) and epidemic dissemination
 
 typedef struct {
     Endpoint endpoint;
@@ -155,14 +160,18 @@ static void checkOnMissingPackets(const int socket, const Peer* restrict const p
     for (int i = 0; i < vectorSize(peer->missingSequences); i++) {
         // if a missing packet hasn't been received long enough - abandon it and report unrecoverable loss to the client - hardly ever possible to happen in a functional network - optimistic strategy
         MissingSequence* restrict const sequence = vectorGet(peer->missingSequences, i);
-        if (timestamp - sequence->discoveredAt < MISSING_PACKET_TIMEOUT) {
+        if (timestamp - sequence->discoveredAt < MISSING_PACKET_TIMEOUT && sequence->retries < MISSING_PACKET_MAX_RETRIES) {
             if (i <= XPACKET_BODY_MAX_SIZE / (int) sizeof(unsigned))
                 vectorAddBack(sequencesToRequest, (void*) (ulong) sequence->sequence); // TODO: optimize
+            else ; // ignored - leave for the next tick/update
+
+            sequence->retries++;
             continue;
         }
 
         vectorRemove(peer->missingSequences, i); // TODO: can actually cause problems us index gets updated here - might skip last or next item inside the vector, check these cases everywhere
         printf("packet with sequence %u abandoned\n", sequence->sequence); // TODO: temp
+        // TODO: if peer->totalMissedPackets >= MAX_TOTAL_MISSED_PACKETS then drop the peer <-----
         // TODO: inside receive it should wait until all missing packet (lost in different times) have been received or until they have been abandoned - in that case receive should skip it and present the rest (descendants)
     }
 
@@ -362,6 +371,7 @@ static void processDataPacket(Peer* restrict const peer, const XPacket* restrict
             MissingSequence* restrict const sequence = malloc(sizeof *sequence);
             sequence->sequence = i;
             sequence->discoveredAt = timestamp;
+            sequence->retries = 0;
             vectorAddBack(peer->missingSequences, sequence);
         } // TODO: sort missingSequences or would they be monotonically increase always? Also the same for readyQueue
     } else ; // retransmitted, ignore here // TODO: retransmitted packets are lost here completely
