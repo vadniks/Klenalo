@@ -2,10 +2,10 @@
 // This file is part of the Klenalo Project
 // SPDX-License-Identifier: AGPL-3.0-only
 
-#include <threads.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <time.h>
+#include <unistd.h>
 #include "defs.h"
 
 void assert(const bool condition) {
@@ -75,6 +75,7 @@ void runPeriodically(
     action();
 }
 
-void xsleep(const ulong millis) {
-    thrd_sleep(&(struct timespec) {.tv_nsec = millis * 1'000'000ul}, nullptr);
+void xsleep(const unsigned millis) {
+    usleep((unsigned) millis * 1'000u);
+    // nanosleep(&(struct timespec) {.tv_nsec = millis * 1'000'000ul}, nullptr);
 }

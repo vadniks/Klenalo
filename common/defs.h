@@ -148,7 +148,7 @@ typedef byte Vec64ub [[gnu::vector_size(64), gnu::aligned(1)]]; // duotrigintawo
 
 void runPeriodically(ulong* restrict lastRunMillis, int periodMillis, void (* action)(void));
 
-void xsleep(ulong millis);
+void xsleep(unsigned millis);
 
 // ReSharper disable once CppUnusedIncludeDirective
 #include <iso646.h>
