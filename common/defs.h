@@ -69,6 +69,7 @@ typedef unsigned long ufast64;
 #define setFlag(x, y) x |= y // same
 #define unsetFlag(x, y) x &= ~y // same
 #define xdeprecated [[deprecated]]
+#define testfun [[deprecated("testonly")]]
 
 // or just xmemcpy(x, &(typeof(*x)) {__VA_ARGS__}, sizeof *x); in case this is a mess
 #define assignToStructWithConsts(x, ...) { \

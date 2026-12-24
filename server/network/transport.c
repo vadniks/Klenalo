@@ -38,7 +38,7 @@ typedef struct {
 } MissingSequence;
 
 enum {
-    XPACKET_BODY_MAX_SIZE = MAX_UDP_PAYLOAD_SIZE - sizeof(XPacket),
+    XPACKET_BODY_MAX_SIZE = MAX_UDP_PAYLOAD_SIZE - sizeof(XPacket), // so the kernel's networking impl could send a packet inside a datagram atomically without fragmentation
     MISSING_PACKET_TIMEOUT = 1000,
     PEER_MAX_INACTIVE = 5000
 };
@@ -47,10 +47,10 @@ typedef struct {
     Endpoint endpoint;
     unsigned sendSequence, receiveSequence;
     ulong lastActivity;
-    typed(Vector* restrict, Retransmittee* restrict) retransmissionBuffer;
-    typed(Vector* restrict, XPacket* restrict) outOfOrderBuffer;
-    typed(Deque* restrict, XPacketBody* restrict) readyQueue;
-    typed(Vector* restrict, MissingSequence* restrict) missingSequences;
+    typed(Vector* restrict, Retransmittee* restrict) retransmissionBuffer; // save every sent packet here for later retransmission
+    typed(Vector* restrict, XPacket* restrict) outOfOrderBuffer; // receive buffer holds possibly out of order packets until reordering
+    typed(Deque* restrict, XPacketBody* restrict) readyQueue; // actual data, ordered and ready to be handed out to the outside
+    typed(Vector* restrict, MissingSequence* restrict) missingSequences; // sequences of packets we haven't received and which have created gaps, try to recover them via nacks
 } Peer;
 
 static constexpr Endpoint EMPTY_ENDPOINT = {};
@@ -127,8 +127,6 @@ static void reorderBufferedPackets(Peer* restrict const peer) { // TODO: move to
     }
     // TODO: qsort(readyQueue)
 }
-
-// paused at The updated protocol is a reliable, order‑preserving UDP transport that uses
 
 // TODO: finite retries count
 
@@ -315,6 +313,9 @@ static ushort receivePacket(const int socket, Endpoint* restrict const endpoint,
     return (ushort) bytesRead;
 }
 
+// TODO: retries count should be in MissingSequence (missing packet entry) to limit the number of times that missing packet is requested and to accelerate its fading, its sentAt's timeout also should contribute to this
+// TODO: whether to drop a peer should be considered from its lastActivity's timeout and number of abandoned packets sent to it
+
 static void processNack(const int socket, const Peer* restrict const peer, const XPacket* restrict const packet) {
     assert(packet->size % sizeof(unsigned) == 0); // TODO: or schedule for deferred retransmission inside updateInternals() to process nacks asynchronously
 
@@ -323,6 +324,7 @@ static void processNack(const int socket, const Peer* restrict const peer, const
 
     for (ushort i = 0; i < packet->size; i += sizeof(unsigned)) {
         const unsigned missingSequence = *(unsigned*) (packet->body + i);
+
         for (int j = 0; j < retransmitteesCount; j++) { // TODO: retransmitted packets are never deleted, remove a packet from the retransmission buffer after either a timeout or after certain amount of consecutive packets has been retransmitted or after the receiveSequence has become bigger by N or when retransmitte's sentAt has timed out
             Retransmittee* restrict const retransmittee = vectorGet(peer->retransmissionBuffer, j);
             if (retransmittee->sequence != missingSequence) continue; // TODO: replace vector with treemap
@@ -340,7 +342,7 @@ static void processNack(const int socket, const Peer* restrict const peer, const
         }
     }
 
-    assert(missingPacketsFound == retransmitteesCount); // shouldn't happen, ignore but for now make it fail TODO: temp
+    assert(missingPacketsFound == retransmitteesCount); // shouldn't happen, ignore but for now make it fail, report unrecoverable loss of a packet for a recipient TODO: temp
 }
 
 static void processDataPacket(Peer* restrict const peer, const XPacket* restrict const packet) {
@@ -361,11 +363,14 @@ static void processDataPacket(Peer* restrict const peer, const XPacket* restrict
             sequence->sequence = i;
             sequence->discoveredAt = timestamp;
             vectorAddBack(peer->missingSequences, sequence);
-        }
-    } else ; // retransmitted, ignore here
+        } // TODO: sort missingSequences or would they be monotonically increase always? Also the same for readyQueue
+    } else ; // retransmitted, ignore here // TODO: retransmitted packets are lost here completely
 }
 
+// paused at Return one ready packet to caller – as usual, pop from ready_queue.
+
 // TODO: we never remove peers, never drop connections, due to lastActivity, sentAt timeouts or retries exhaustion
+// TODO: report when a peer is removed
 
 ushort transportReceive(const int socket, void* restrict const buffer, const ushort size, Endpoint* restrict const endpoint) {
     assert(gInitialized && size <= XPACKET_BODY_MAX_SIZE);
@@ -381,7 +386,7 @@ ushort transportReceive(const int socket, void* restrict const buffer, const ush
     // if (!bytesRead) {} // nothing has been read, skip or return 0
     if (bytesRead) {
         if (packet->magic == PACKET_MAGIC_DISCOVERY_BROADCAST) // TODO: these sockets are not joined into multicast group so they wouldn't ever receive broadcasts/multicasts - remove
-            ; // nothing needed - lastActivity has already been updated
+            ; // nothing needed - lastActivity has already been updated // TODO: remove
         else if (checkSetFlag(packet->flags, XPACKET_FLAG_NACK))
             processNack(socket, peer, packet); // TODO: try to receive a packet until it's actual data packet and loop while packets are nacks or else nonzero (ignore)
         else
@@ -400,6 +405,14 @@ ushort transportReceive(const int socket, void* restrict const buffer, const ush
     }
 
     return bodyBytesRead;
+}
+
+testfun void testTransportSimulatePacketsLoss() {
+    // TODO
+}
+
+testfun void testTransportSimulatePacketsDelayed() {
+    // TODO
 }
 
 void transportQuit() {

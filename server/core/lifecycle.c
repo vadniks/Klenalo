@@ -2,7 +2,6 @@
 // This file is part of the Klenalo Project
 // SPDX-License-Identifier: AGPL-3.0-only
 
-#include <sanitizer/lsan_interface.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,6 +32,8 @@ void lifecycleInit() {
     assert(!getenv("LD_PRELOAD"));
     // printf("debugging: %s\n", boolToStr(ptrace(PTRACE_TRACEME, 0, nullptr, 0) < 0));
     setvbuf(stdout, nullptr, _IONBF, 0); // disable heap buffers for stdout
+
+    srand((unsigned) currentTimeMillis()); // TODO: add stdin async listener - react on keyboard input
 
     assert(!gInitialized);
     gInitialized = true;
