@@ -34,7 +34,7 @@ typedef struct {
 
 typedef struct {
     unsigned sequence;
-    ulong requestedAt;
+    ulong discoveredAt;
 } MissingSequence;
 
 enum {
@@ -144,13 +144,17 @@ static void requestMissingPackets(const int socket, const Peer* restrict const p
     sendPacket(socket, &peer->endpoint, packet);
 }
 
+// TODO: delete buffered packets for retransmission after a certain timeout - make them fade with time
+
+// paused at Instead, when the receiver detects that a packet is missing in its expected sequence, it asks for that specific packet.
+
 static void checkOnMissingPackets(const int socket, const Peer* restrict const peer, const ulong timestamp) {
     typed(Vector* restrict const, unsigned) sequencesToRequest = vectorCreate(nullptr);
 
     for (int i = 0; i < vectorSize(peer->missingSequences); i++) {
         // if a missing packet hasn't been received long enough - abandon it and report unrecoverable loss to the client - hardly ever possible to happen in a functional network - optimistic strategy
         MissingSequence* restrict const sequence = vectorGet(peer->missingSequences, i);
-        if (timestamp - sequence->requestedAt < MISSING_PACKET_TIMEOUT) {
+        if (timestamp - sequence->discoveredAt < MISSING_PACKET_TIMEOUT) {
             if (i <= XPACKET_BODY_MAX_SIZE / (int) sizeof(unsigned))
                 vectorAddBack(sequencesToRequest, (void*) (ulong) sequence->sequence); // TODO: optimize
             continue;
@@ -311,9 +315,12 @@ static ushort receivePacket(const int socket, Endpoint* restrict const endpoint,
 static void processNack(const int socket, const Peer* restrict const peer, const XPacket* restrict const packet) {
     assert(packet->size % sizeof(unsigned) == 0); // TODO: or schedule for deferred retransmission inside updateInternals() to process nacks asynchronously
 
+    auto retransmitteesCount = (ushort) vectorSize(peer->retransmissionBuffer); // TODO: screw non int/long types as only longword and quadword aare actually used in compiled assembly
+    ushort missingPacketsFound = 0;
+
     for (ushort i = 0; i < packet->size; i += sizeof(unsigned)) {
         const unsigned missingSequence = *(unsigned*) (packet->body + i);
-        for (int j = 0; j < vectorSize(peer->retransmissionBuffer); j++) { // TODO: retransmitted packets are never deleted, remove a packet from the retransmission buffer after either a timeout or after certain amount of consecutive packets has been retransmitted or after the receiveSequence has become bigger by N or when retransmitte's sentAt has timed out
+        for (int j = 0; j < retransmitteesCount; j++) { // TODO: retransmitted packets are never deleted, remove a packet from the retransmission buffer after either a timeout or after certain amount of consecutive packets has been retransmitted or after the receiveSequence has become bigger by N or when retransmitte's sentAt has timed out
             Retransmittee* restrict const retransmittee = vectorGet(peer->retransmissionBuffer, j);
             if (retransmittee->sequence != missingSequence) continue; // TODO: replace vector with treemap
 
@@ -326,8 +333,11 @@ static void processNack(const int socket, const Peer* restrict const peer, const
 
             retransmittee->sentAt = currentTimeMillis(); // TODO: update lastActivity and sentAt where relevant
             sendPacket(socket, &peer->endpoint, packet2);
+            missingPacketsFound++;
         }
     }
+
+    assert(missingPacketsFound == retransmitteesCount); // shouldn't happen, ignore but for now make it fail TODO: temp
 }
 
 static void processDataPacket(Peer* restrict const peer, const XPacket* restrict const packet) {
@@ -346,7 +356,7 @@ static void processDataPacket(Peer* restrict const peer, const XPacket* restrict
         for (unsigned i = peer->receiveSequence; i < packet->sequence; i++) {
             MissingSequence* restrict const sequence = malloc(sizeof *sequence);
             sequence->sequence = i;
-            sequence->requestedAt = timestamp;
+            sequence->discoveredAt = timestamp;
             vectorAddBack(peer->missingSequences, sequence);
         }
     } else ; // retransmitted, ignore here

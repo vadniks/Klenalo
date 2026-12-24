@@ -2,7 +2,6 @@
 // This file is part of the Klenalo Project
 // SPDX-License-Identifier: AGPL-3.0-only
 
-#include "../../common/crypto/crypto.h"
 #include "../../common/crypto/credentials.h"
 #include "../../common/collections/vector.h"
 #include "transport.h"

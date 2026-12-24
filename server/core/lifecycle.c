@@ -16,7 +16,7 @@ typedef struct {
     void* nullable restrict const parameter;
 } AsyncAction;
 
-static constexpr int UPDATE_PERIOD = 1000 / 60; // floorf(1000.0f / 60.0f)
+static constexpr int UPDATE_PERIOD = 1000 / 100; // floorf(..)
 
 static bool gInitialized = false;
 static bool gRunning = false;

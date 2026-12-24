@@ -9,7 +9,7 @@
 #if __STDC_VERSION__ < 202311L /*C23*/ || !defined(__clang__) /*extensions*/ || !defined(__GNUC__) /*glibc*/ || \
     !defined(__linux__) /*api*/ || !defined(_GNU_SOURCE) /*api*/ || !defined(__x86_64__) || \
     !__LITTLE_ENDIAN__ || !defined(__LP64__) /*long=pointer=64bits*/ || \
-    !defined(__SSE4_2__) || !defined(__AVX2__) /*where's fuckin' avx512, intel?!*/ || !defined(__POPCNT__) /*|| !defined(__BMI2__)*/
+    !defined(__SSE4_2__) || !defined(__AVX2__) /*where's fuckin' avx512, intel?!*/ || !defined(__POPCNT__) /*|| !defined(__BMI2__) || !defined(__CRC32__)*/
 #   error
 #endif
 
