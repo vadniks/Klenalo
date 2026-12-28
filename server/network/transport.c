@@ -181,6 +181,8 @@ static void checkOnMissingPackets(const int socket, Peer* restrict const peer, c
     vectorDestroy(sequencesToRequest);
 }
 
+// paused at Retransmit packets that have not been acknowledged within the retry limit
+
 unsigned transportUpdateInternals(const int socket) {
     assert(gInitialized);
     const ulong timestamp = currentTimeMillis();
@@ -203,7 +205,7 @@ unsigned transportUpdateInternals(const int socket) {
         treemapRemove(gPeers, (ulong) vectorGet(peersHashesToRemove, i));
     vectorDestroy(peersHashesToRemove);
 
-    return 0;
+    return 0; // TODO: return number of retransmissions made
 }
 
 int transportCreateSocket(const In6Addr listenedAddress, const int listenedPort) {
@@ -339,7 +341,7 @@ static void processNack(const int socket, const Peer* restrict const peer, const
 
         for (int j = 0; j < retransmitteesCount; j++) { // TODO: retransmitted packets are never deleted, remove a packet from the retransmission buffer after either a timeout or after certain amount of consecutive packets has been retransmitted or after the receiveSequence has become bigger by N or when retransmitte's sentAt has timed out
             Retransmittee* restrict const retransmittee = vectorGet(peer->retransmissionBuffer, j);
-            if (retransmittee->sequence != missingSequence) continue; // TODO: replace vector with treemap
+            if (retransmittee->sequence != missingSequence) continue; // ignore absence - abandon // TODO: replace vector with treemap
 
             XPacket* restrict const packet2 = xalloca2(sizeof(XPacket) + retransmittee->size); // TODO: if a requested retransmitted packet is absent - nothing would happen here but a recipient/inquirer would never receive it and thus it needs to eventually mark the packet as lost and possibly mark this peer as not responding
             packet2->magic = PACKET_MAGIC_XPACKET;
@@ -368,6 +370,7 @@ static void processDataPacket(Peer* restrict const peer, const XPacket* restrict
         memcpy(copy, packet, copySize);
 
         vectorAddBack(peer->outOfOrderBuffer, copy); // TODO: we never *send* nacks and no actual misses detection; periodically send them in the background in updateInternals()
+        // TODO: sort outOfOrderBuffer either here or in updateInternals()
 
         const ulong timestamp = currentTimeMillis();
         for (unsigned i = peer->receiveSequence; i < packet->sequence; i++) {
@@ -379,8 +382,6 @@ static void processDataPacket(Peer* restrict const peer, const XPacket* restrict
         } // TODO: sort missingSequences or would they be monotonically increase always? Also the same for readyQueue
     } else ; // retransmitted, ignore here // TODO: retransmitted packets are lost here completely
 }
-
-// paused at Return one ready packet to caller – as usual, pop from ready_queue.
 
 // TODO: we never remove peers, never drop connections, due to lastActivity, sentAt timeouts or retries exhaustion
 // TODO: report when a peer is removed
@@ -399,7 +400,7 @@ ushort transportReceive(const int socket, void* restrict const buffer, const ush
     // if (!bytesRead) {} // nothing has been read, skip or return 0
     if (bytesRead) {
         if (packet->magic == PACKET_MAGIC_DISCOVERY_BROADCAST) // TODO: these sockets are not joined into multicast group so they wouldn't ever receive broadcasts/multicasts - remove
-            ; // nothing needed - lastActivity has already been updated // TODO: remove
+            ; // nothing needed - lastActivity has already been updated // TODO: remove // TODO: unify discovery and transport modules
         else if (checkSetFlag(packet->flags, XPACKET_FLAG_NACK))
             processNack(socket, peer, packet); // TODO: try to receive a packet until it's actual data packet and loop while packets are nacks or else nonzero (ignore)
         else
@@ -408,7 +409,7 @@ ushort transportReceive(const int socket, void* restrict const buffer, const ush
 
     ushort bodyBytesRead = 0;
 
-    XPacketBody* restrict const readyBody = dequeQueuePop(peer->readyQueue, false);
+    XPacketBody* restrict const readyBody = dequeQueuePop(peer->readyQueue, false); // TODO: do we need to sort readyQueue?
     if (readyBody) {
         memcpy(buffer, readyBody->body, bodyBytesRead = min(size, readyBody->size));
         free(readyBody);
