@@ -41,7 +41,7 @@ typedef struct {
 enum {
     XPACKET_BODY_MAX_SIZE = MAX_UDP_PAYLOAD_SIZE - sizeof(XPacket), // so the kernel's networking impl could send a packet inside a datagram atomically without fragmentation
     MISSING_PACKET_TIMEOUT = 1000,
-    PEER_MAX_INACTIVE = 5000,
+    PEER_MAX_INACTIVE_TIMEOUT = 5000,
     MISSING_PACKET_MAX_RETRIES = 3,
     MAX_TOTAL_MISSED_PACKETS = 5
 };
@@ -173,6 +173,9 @@ static void checkOnMissingPackets(const int socket, Peer* restrict const peer, c
 
         vectorRemove(peer->missingSequences, i); // TODO: can actually cause problems us index gets updated here - might skip last or next item inside the vector, check these cases everywhere
         peer->totalMissedPackets++;
+        peer->receiveSequence++; // so to advance the next expected sequence and move to the next packet which is hopefully delivered successfully otherwise just skip it
+        // TODO: properly update/adjust receiveSequence (the order) on abandoning missed packets
+
         printf("packet with sequence %u abandoned\n", sequence->sequence); // TODO: temp
         // TODO: inside receive it should wait until all missing packet (lost in different times) have been received or until they have been abandoned - in that case receive should skip it and present the rest (descendants)
     }
@@ -180,8 +183,6 @@ static void checkOnMissingPackets(const int socket, Peer* restrict const peer, c
     requestMissingPackets(socket, peer, sequencesToRequest);
     vectorDestroy(sequencesToRequest);
 }
-
-// paused at Retransmit packets that have not been acknowledged within the retry limit
 
 unsigned transportUpdateInternals(const int socket) {
     assert(gInitialized);
@@ -196,17 +197,19 @@ unsigned transportUpdateInternals(const int socket) {
         reorderBufferedPackets(peer);
         checkOnMissingPackets(socket, peer, timestamp);
 
-        if (timestamp - peer->lastActivity >= PEER_MAX_INACTIVE || peer->totalMissedPackets >= MAX_TOTAL_MISSED_PACKETS)
+        if (timestamp - peer->lastActivity >= PEER_MAX_INACTIVE_TIMEOUT || peer->totalMissedPackets >= MAX_TOTAL_MISSED_PACKETS)
             vectorAddBack(peersHashesToRemove, (void*) hashValue(&peer->endpoint, sizeof(Endpoint)));
     }
     treemapIterateEnd(iterator);
 
     for (int i = 0; i < vectorSize(peersHashesToRemove); i++)
-        treemapRemove(gPeers, (ulong) vectorGet(peersHashesToRemove, i));
+        treemapRemove(gPeers, (ulong) vectorGet(peersHashesToRemove, i)); // TODO: notify the app peer has been removed and also remove it from discovery
     vectorDestroy(peersHashesToRemove);
 
     return 0; // TODO: return number of retransmissions made
 }
+
+// paused at 1. Problem Identified
 
 int transportCreateSocket(const In6Addr listenedAddress, const int listenedPort) {
     assert(gInitialized);
@@ -333,7 +336,7 @@ static ushort receivePacket(const int socket, Endpoint* restrict const endpoint,
 static void processNack(const int socket, const Peer* restrict const peer, const XPacket* restrict const packet) {
     assert(packet->size % sizeof(unsigned) == 0); // TODO: or schedule for deferred retransmission inside updateInternals() to process nacks asynchronously
 
-    auto retransmitteesCount = (ushort) vectorSize(peer->retransmissionBuffer); // TODO: screw non int/long types as only longword and quadword aare actually used in compiled assembly
+    const auto retransmitteesCount = (ushort) vectorSize(peer->retransmissionBuffer); // TODO: screw non int/long types as only longword and quadword aare actually used in compiled assembly
     ushort missingPacketsFound = 0;
 
     for (ushort i = 0; i < packet->size; i += sizeof(unsigned)) {
@@ -369,6 +372,7 @@ static void processDataPacket(Peer* restrict const peer, const XPacket* restrict
         XPacket* restrict const copy = malloc(copySize);
         memcpy(copy, packet, copySize);
 
+        // TODO: replace with treemap so it be sorted
         vectorAddBack(peer->outOfOrderBuffer, copy); // TODO: we never *send* nacks and no actual misses detection; periodically send them in the background in updateInternals()
         // TODO: sort outOfOrderBuffer either here or in updateInternals()
 
@@ -394,22 +398,38 @@ ushort transportReceive(const int socket, void* restrict const buffer, const ush
     memset(packet, 0, packetSize);
     const ushort bytesRead = receivePacket(socket, endpoint, packet, XPACKET_BODY_MAX_SIZE);
 
-    Peer* restrict const peer = findOrAddPeer(endpoint);
-    peer->lastActivity = currentTimeMillis();
+    Peer* restrict peer;
 
-    // if (!bytesRead) {} // nothing has been read, skip or return 0
     if (bytesRead) {
-        if (packet->magic == PACKET_MAGIC_DISCOVERY_BROADCAST) // TODO: these sockets are not joined into multicast group so they wouldn't ever receive broadcasts/multicasts - remove
-            ; // nothing needed - lastActivity has already been updated // TODO: remove // TODO: unify discovery and transport modules
-        else if (checkSetFlag(packet->flags, XPACKET_FLAG_NACK))
-            processNack(socket, peer, packet); // TODO: try to receive a packet until it's actual data packet and loop while packets are nacks or else nonzero (ignore)
-        else
-            processDataPacket(peer, packet);
-    } else ; // nothing has been received, try buffered packets
+        peer = findOrAddPeer(endpoint); // TODO: if nothing has been read (no datagrams) then the endpoint will be empty so we need to skip this part
+        peer->lastActivity = currentTimeMillis();
+
+        // if (!bytesRead) {} // nothing has been read, skip or return 0
+        if (bytesRead) {
+            if (packet->magic == PACKET_MAGIC_DISCOVERY_BROADCAST) // TODO: these sockets are not joined into multicast group so they wouldn't ever receive broadcasts/multicasts - remove
+                ; // nothing needed - lastActivity has already been updated // TODO: remove // TODO: unify discovery and transport modules
+            else if (checkSetFlag(packet->flags, XPACKET_FLAG_NACK))
+                processNack(socket, peer, packet); // TODO: try to receive a packet until it's actual data packet and loop while packets are nacks or else nonzero (ignore)
+            else
+                processDataPacket(peer, packet);
+        } else ; // nothing has been received, try buffered packets
+
+        // TODO: *--process--*
+    } else {
+        // static int counter; // initially zeroed
+        // if (counter >= treemapCount(gPeers)) counter = 0;
+        // peer = treemapGetIndexed(gPeers, counter++);
+        // if (!peer) return 0;
+
+        // TODO: just get a random next peer or through round robin - global iterator which iterates once each time here and when reaches end it resets and allows to "concurrently" modify the treemap
+        peer = treemapSearchMinOrMax(gPeers, true, nullptr); // TODO: temp // TODO: what a mess!
+        if (!peer) return 0; // no way to obtain an endpoint
+    }
 
     ushort bodyBytesRead = 0;
 
-    XPacketBody* restrict const readyBody = dequeQueuePop(peer->readyQueue, false); // TODO: do we need to sort readyQueue?
+    // TODO: maybe move this part upwards?
+    XPacketBody* restrict const readyBody = /*TODO: only if we haven't receive anything cuz otherwise that packet would be lost; if (!bytesRead) ...; or inside *--process--* we do memcpy(buffer, packet.body) and then return*/ dequeQueuePop(peer->readyQueue, false); // TODO: do we need to sort readyQueue?
     if (readyBody) {
         memcpy(buffer, readyBody->body, bodyBytesRead = min(size, readyBody->size));
         free(readyBody);
