@@ -209,8 +209,6 @@ unsigned transportUpdateInternals(const int socket) {
     return 0; // TODO: return number of retransmissions made
 }
 
-// paused at 1. Problem Identified
-
 int transportCreateSocket(const In6Addr listenedAddress, const int listenedPort) {
     assert(gInitialized);
 
@@ -410,6 +408,7 @@ ushort transportReceive(const int socket, void* restrict const buffer, const ush
                 ; // nothing needed - lastActivity has already been updated // TODO: remove // TODO: unify discovery and transport modules
             else if (checkSetFlag(packet->flags, XPACKET_FLAG_NACK))
                 processNack(socket, peer, packet); // TODO: try to receive a packet until it's actual data packet and loop while packets are nacks or else nonzero (ignore)
+            // TODO: else if (checkSetFlag(packet->flags, XPACKET_FLAG_RETRANSMITTED)) <process the retransmittee prioritized regardless of its sequence - put to the outOfOrderBuffer and sort it then>; and also check retransmittees against duplication
             else
                 processDataPacket(peer, packet);
         } else ; // nothing has been received, try buffered packets
@@ -444,6 +443,8 @@ ushort transportReceive(const int socket, void* restrict const buffer, const ush
 
     return bodyBytesRead;
 }
+
+// paused at Problem: Handling Retransmitted Packets
 
 testfun void testTransportSimulatePacketsLoss() {
     // TODO
