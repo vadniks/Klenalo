@@ -429,6 +429,7 @@ ushort transportReceive(const int socket, void* restrict const buffer, const ush
     ushort bodyBytesRead = 0;
 
     // TODO: maybe move this part upwards? ...and not calling recvfrom until the readyQueue is empty
+    // TODO: if the ready packet has greater sequence than expected receiveSequence then still call recvfrom; if the recvfrom'ed new packet has the unexpected sequence put it to the outOfOrderBuffer and also sort it as the packet may actually have the sequence that is less (maybe ignore it then?); if the recvfrom'ed packet has the expected sequence - just return it and quit
     // TODO: yes --^ cuz the already received packets should be prioritized cuz they should've been sent earlier (but not always since udp packets can arrive completely out of order and earliest can theoretically arrive lastest)
     XPacketBody* restrict const readyBody = /*TODO: only if we haven't receive anything cuz otherwise that packet would be lost; if (!bytesRead) ...; or inside *--process--* we do memcpy(buffer, packet.body) and then return*/ dequeQueuePop(peer->readyQueue, false); // TODO: do we need to sort readyQueue?
     if (readyBody) {
