@@ -440,6 +440,8 @@ ushort transportReceive(const int socket, void* restrict const buffer, const ush
         memcpy(buffer, packet->body, bodyBytesRead = min(size, packet->size)); // implicitly if bytesRead > 0 as packet-size would be zero otherwise
     }
 
+    // TODO: so check the readyQueue first, loop until either he right sequence'd packed found or until there's no more to fetch from the queue then call recvfrom
+
     return bodyBytesRead;
 }
 
