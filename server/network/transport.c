@@ -57,7 +57,7 @@ typedef struct {
     typed(Vector* restrict, Retransmittee* restrict) retransmissionBuffer; // save every sent packet here for later retransmission // TODO: change to treemap
     typed(Vector* restrict, XPacket* restrict) outOfOrderBuffer; // receive buffer holds possibly out of order packets until reordering
     typed(Deque* restrict, XPacketBody* restrict) readyQueue; // actual data, ordered and ready to be handed out to the outside
-    typed(Vector* restrict, MissingSequence* restrict) missingSequences; // sequences of packets we haven't received and which have created gaps, try to recover them via nacks
+    typed(Vector* restrict, MissingSequence* restrict) missingSequences; // sequences of packets we haven't received and which have created gaps, try to recover them via nacks // TODO: change to treemap
 } Peer;
 
 static constexpr Endpoint EMPTY_ENDPOINT = {};
@@ -174,6 +174,7 @@ static void checkOnMissingPackets(const int socket, Peer* restrict const peer, c
         vectorRemove(peer->missingSequences, i); // TODO: can actually cause problems us index gets updated here - might skip last or next item inside the vector, check these cases everywhere
         peer->totalMissedPackets++;
         peer->receiveSequence++; // so to advance the next expected sequence and move to the next packet which is hopefully delivered successfully otherwise just skip it
+        // TODO: maybe advance the next expected sequence only if the packet's sequence is the current expected sequence?
         // TODO: properly update/adjust receiveSequence (the order) on abandoning missed packets
 
         printf("packet with sequence %u abandoned\n", sequence->sequence); // TODO: temp
@@ -383,7 +384,7 @@ static void processDataPacket(Peer* restrict const peer, const XPacket* restrict
             vectorAddBack(peer->missingSequences, sequence);
         } // TODO: sort missingSequences or would they be monotonically increase always? Also the same for readyQueue
     } else ; // retransmitted, ignore here // TODO: retransmitted packets are lost here completely
-}
+} // TODO: we never process retransmitted packets!
 
 // TODO: we never remove peers, never drop connections, due to lastActivity, sentAt timeouts or retries exhaustion
 // TODO: report when a peer is removed
@@ -445,8 +446,6 @@ ushort transportReceive(const int socket, void* restrict const buffer, const ush
 
     return bodyBytesRead;
 }
-
-// paused at 1. New Retry Model
 
 testfun void testTransportSimulatePacketsLoss() {
     // TODO
