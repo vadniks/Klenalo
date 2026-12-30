@@ -194,7 +194,7 @@ add_link_options(-flto=full -fuse-ld=ld.lld -fsanitize=undefined -fsanitize=addr
 
 set(LIB_THIRD_PARTY thirdParty)
 file(GLOB_RECURSE THIRD_PARTY_SOURCES CONFIGURE_DEPENDS thirdParty/*)
-add_library(${LIB_THIRD_PARTY} STATIC ${THIRD_PARTY_SOURCES}) # don't work with SHARED
+add_library(${LIB_THIRD_PARTY} STATIC ${THIRD_PARTY_SOURCES}) # doesn't work with SHARED
 target_compile_options(${LIB_THIRD_PARTY} PRIVATE -fPIC -fpic)
 target_link_options(${LIB_THIRD_PARTY} PRIVATE -pic)
 
