@@ -28,7 +28,7 @@ typedef unsigned long ufast64;
 #define PROGRAM_NAME "Klenalo"
 #define PROGRAM_VERSION 1
 
-// everything (function return types, function parameter type, struct field type) that isn't marked with nullable is considered to be non-null
+// everything (function return types, function parameter type, struct field type) that isn't marked with nullable is considered to be non-null, except variables inside functions
 #define nullable _Nullable
 
 // everywhere in the project time related stuff is in milliseconds unless otherwise stated
@@ -80,6 +80,10 @@ typedef unsigned long ufast64;
 
 staticAssert(sizeof(char) == 1 & sizeof(bool) == 1 & sizeof(short) == 2 & sizeof(int) == 4 & sizeof(long) == 8 & sizeof(long long) == 8 & sizeof(void*) == 8);
 
+#if !defined(__OPTIMIZE__) || !__OPTIMIZE__ // the project is intended to be build with level 3 (max) optimization except for rare specific debug cases
+#   error
+#endif // therefore any static functions are effectively always marked as inline and thus there's no need to manually mark them
+
 void assert(bool condition);
 int xrand(int min, int max); // general pseudorandom
 
@@ -93,7 +97,7 @@ typedef enum : int /* not char for compatibility with stdlib's bsearch and qsort
     COMPARED_GREATER = 1
 } Compared;
 
-typedef Compared (* Comparator)(const void* restrict, const void* restrict); // a=first < b=second : negative, a = b : zero, a > b : positive; the parameters are actually meant to be void** - they're pointers to the values (which are pointers to smth too), left as single pointers for compatibility standard library; the first argument is always a pointer to the next value in the container (iterated) and the second one is the value supplied as the key (use &(<arg>) to put a pointer to it)
+typedef Compared (* Comparator)(const void* nullable restrict, const void* nullable restrict); // a=first < b=second : negative, a = b : zero, a > b : positive; the parameters are actually meant to be void** - they're pointers to the values (which are pointers to smth too), left as single pointers for compatibility standard library; the first argument is always a pointer to the next value in the container (iterated) and the second one is the value supplied as the key (use &(<arg>) to put a pointer to it)
 
 void syslog(int priority, const char* format, ...);
 #define log(x, y) syslog(7, x, y) // LOG_DEBUG
