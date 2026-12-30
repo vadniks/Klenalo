@@ -54,7 +54,7 @@ typedef struct {
     unsigned sendSequence, receiveSequence;
     ulong lastActivity;
     byte totalMissedPackets;
-    typed(Vector* restrict, Retransmittee* restrict) retransmissionBuffer; // save every sent packet here for later retransmission
+    typed(Vector* restrict, Retransmittee* restrict) retransmissionBuffer; // save every sent packet here for later retransmission // TODO: change to treemap
     typed(Vector* restrict, XPacket* restrict) outOfOrderBuffer; // receive buffer holds possibly out of order packets until reordering
     typed(Deque* restrict, XPacketBody* restrict) readyQueue; // actual data, ordered and ready to be handed out to the outside
     typed(Vector* restrict, MissingSequence* restrict) missingSequences; // sequences of packets we haven't received and which have created gaps, try to recover them via nacks
@@ -374,7 +374,7 @@ static void processDataPacket(Peer* restrict const peer, const XPacket* restrict
         vectorAddBack(peer->outOfOrderBuffer, copy); // TODO: we never *send* nacks and no actual misses detection; periodically send them in the background in updateInternals()
         // TODO: sort outOfOrderBuffer either here or in updateInternals()
 
-        const ulong timestamp = currentTimeMillis();
+        const ulong timestamp = currentTimeMillis(); // TODO: check for any existing missing sequences with the same numbers to avoid duplicating
         for (unsigned i = peer->receiveSequence; i < packet->sequence; i++) {
             MissingSequence* restrict const sequence = malloc(sizeof *sequence);
             sequence->sequence = i;
@@ -410,7 +410,7 @@ ushort transportReceive(const int socket, void* restrict const buffer, const ush
                 processNack(socket, peer, packet); // TODO: try to receive a packet until it's actual data packet and loop while packets are nacks or else nonzero (ignore)
             // TODO: else if (checkSetFlag(packet->flags, XPACKET_FLAG_RETRANSMITTED)) <process the retransmittee prioritized regardless of its sequence - put to the outOfOrderBuffer and sort it then>; and also check retransmittees against duplication
             // TODO: but how to know when a retransmitted packet is no longer needed? - ah, we're the ones who decide whether we need the retransmission in the first place, until it has come we just don't move forward, got it... but if the retransmitted comes after the original has already come (just with a delay), or vice versa - original after retransmitted?
-            // TODO: add counter of lastMaxSeqDelevered (to the outside) - if a duplicate is less - ignore it, otherwise it's not a duplicate
+            // TODO: how not to deliver duplicates? - add counter of lastMaxSeqDelevered (to the outside) - if a duplicate is less - ignore it, otherwise it's not a duplicate
             else
                 processDataPacket(peer, packet);
         } else ; // nothing has been received, try buffered packets
@@ -446,7 +446,7 @@ ushort transportReceive(const int socket, void* restrict const buffer, const ush
     return bodyBytesRead;
 }
 
-// paused at Problem: Handling Retransmitted Packets
+// paused at 1. New Retry Model
 
 testfun void testTransportSimulatePacketsLoss() {
     // TODO
