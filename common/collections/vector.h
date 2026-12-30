@@ -23,6 +23,6 @@ void vectorRemove(Vector* restrict vector, int index); // don't use in a loop - 
 [[deprecated]] void* nullable vectorPeekLast(const Vector* restrict vector); // stackPeek
 int vectorSize(const Vector* restrict vector);
 void* nullable vectorBinarySearch(const Vector* restrict vector, const void* restrict key, Comparator comparator);
-void vectorQSort(Vector* restrict vector, Comparator comparator);
+void vectorQuickSort(Vector* restrict vector, Comparator comparator);
 void vectorClear(Vector* restrict vector);
 void vectorDestroy(Vector* restrict vector);

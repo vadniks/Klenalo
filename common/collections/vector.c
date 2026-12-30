@@ -147,7 +147,7 @@ void* nullable vectorBinarySearch(const Vector* restrict const vector, const voi
     return value;
 }
 
-void vectorQSort(Vector* restrict const vector, const Comparator comparator) {
+void vectorQuickSort(Vector* restrict const vector, const Comparator comparator) {
     assert(vector->size && vector->values);
     qsort((void* restrict) vector->values, vector->size, sizeof(void*), (__compar_fn_t) comparator);
 }

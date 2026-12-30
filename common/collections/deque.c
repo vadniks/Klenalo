@@ -37,7 +37,7 @@ static Node* nodeCreate(void* nullable restrict const value) {
 }
 
 static Node* nullable nodePrevOrNull(const Node* nullable restrict const node) {
-    if (!node || !node->prev) return nullptr;
+    if (!node || !node->prev) return nullptr; // TODO: seriously? where the fuck is ternary?
     return node->prev;
 }
 
@@ -52,6 +52,10 @@ static Node* nullable nodeNextOrNull(const Node* nullable restrict const node) {
 
 static void nodeTrySetNext(Node* nullable restrict const target, Node* nullable restrict const next) {
     if (target && target->next) target->next = next;
+}
+
+static void* nullable nodeValueOrNull(const Node* nullable restrict const node) {
+    return node ? node->value : nullptr;
 }
 
 void dequePushBack(Deque* restrict const deque, void* restrict const value) {
@@ -130,6 +134,148 @@ void* nullable dequePeekFirst(const Deque* restrict const deque) {
 void* nullable dequePeekLast(const Deque* restrict const deque) {
     const Node* restrict const node = deque->tail;
     return node ? node->value : nullptr;
+}
+
+static void split(const Deque* restrict const source, Deque* restrict const left, Deque* restrict const right) {
+    if (source->count <= 1) return;
+
+    Node* restrict slow = source->head;
+    const Node* restrict fast = source->head;
+    while (nodeNextOrNull(fast)) {
+        slow = nodeNextOrNull(slow);
+        fast = nodeNextOrNull(nodeNextOrNull(fast));
+    }
+
+    Node* restrict const mid = slow, * restrict const nextMid = nodeNextOrNull(mid);
+    nodeTrySetNext(mid, nullptr);
+    nodeTrySetPrev(nextMid, nullptr);
+
+    left->head = source->head;
+    left->tail = mid;
+    left->count = source->count / 2;
+
+    right->head = nextMid;
+    right->tail = source->tail;
+    right->count = source->count - left->count;
+
+    nodeTrySetPrev(left->head, nullptr);
+    nodeTrySetPrev(right->head, nullptr);
+    nodeTrySetNext(left->tail, nullptr);
+    nodeTrySetNext(right->tail, nullptr);
+}
+
+static void doMergeSort(Deque* restrict const merged, Deque* restrict const left, Deque* restrict const right, const Comparator comparator) {
+    Node* restrict l = left->head, * restrict r = right->head;
+
+    while (l && r) {
+        if (comparator(nodeValueOrNull(l), nodeValueOrNull(r)) <= 0) { // less or equal
+            if (!merged->head) {
+                merged->head = l;
+                nodeTrySetPrev(l, nullptr);
+                merged->tail = l;
+            } else {
+                nodeTrySetNext(merged->tail, l);
+                nodeTrySetPrev(l, merged->tail);
+                merged->tail = l;
+            }
+            l = nodeNextOrNull(l);
+        } else {
+            if (!merged->head) {
+                merged->head = r;
+                nodeTrySetPrev(r, nullptr);
+                merged->tail = r;
+            } else {
+                nodeTrySetNext(merged->tail, r);
+                nodeTrySetPrev(r, merged->tail);
+                merged->tail = r;
+            }
+            r = nodeNextOrNull(r);
+        }
+    }
+
+    while (l) {
+        if (!merged->head) {
+            merged->head = l;
+            nodeTrySetPrev(l, nullptr);
+            merged->tail = l;
+        } else {
+            nodeTrySetNext(merged->tail, l);
+            nodeTrySetPrev(l, merged->tail);
+            merged->tail = l;
+        }
+        l = nodeNextOrNull(l);
+    }
+
+    while (r) {
+        if (!merged->head) {
+            merged->head = r;
+            nodeTrySetPrev(r, nullptr);
+            merged->tail = r;
+        } else {
+            nodeTrySetNext(merged->tail, r);
+            nodeTrySetPrev(r, merged->tail);
+            merged->tail = r;
+        }
+        r = nodeNextOrNull(r);
+    }
+
+    merged->count = left->count + right->count;
+    nodeTrySetPrev(merged->head, nullptr);
+    nodeTrySetNext(merged->tail, nullptr);
+}
+
+void dequeueMergeSort(Deque* restrict const deque, const Comparator comparator) {
+    if (!deque->count) return;
+
+    Deque left = {}, right = {};
+    split(deque, &left, &right);
+
+    dequeueMergeSort(&left, comparator);
+    dequeueMergeSort(&right, comparator);
+
+    Deque merged = {};
+    doMergeSort(&merged, &left, &right, comparator);
+
+    deque->head = merged.head;
+    deque->tail = merged.tail;
+    deque->count = merged.count;
+
+    nodeTrySetPrev(deque->head, nullptr);
+    nodeTrySetNext(deque->tail, nullptr);
+}
+
+static Node* nullable nodeAtIndex(const Deque* restrict const deque, const int index) {
+    assert(index > 0);
+    if (index >= deque->count) return nullptr;
+
+    Node* restrict node = deque->head;
+    int i = 0;
+
+    while (node) {
+        node = node->next;
+        if (i++ == index) return node;
+    }
+    return nullptr;
+}
+
+void* nullable dequeBinarySearch(const Deque* restrict const deque, const void* restrict const key, const Comparator comparator) {
+    if (!deque->count) return nullptr;
+    int left = 0, right = deque->count - 1;
+
+    while (left <= right) {
+        const int mid = left + (right - left) / 2;
+
+        Node* restrict const midNode = nodeAtIndex(deque, mid);
+        if (!midNode) return nullptr;
+
+        switch (comparator(midNode->value, key)) {
+            case COMPARED_LESS: left = mid + 1; break;
+            case COMPARED_EQUAL: return midNode->value;
+            case COMPARED_GREATER: right = mid - 1; break;
+        }
+    }
+
+    return nullptr;
 }
 
 void dequeClear(Deque* restrict const deque) {

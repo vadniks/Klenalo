@@ -24,5 +24,7 @@ void* nullable dequePeekFirst(const Deque* restrict deque);
 #define dequeQueuePeek dequePeekFirst
 void* nullable dequePeekLast(const Deque* restrict deque);
 #define dequeStackPeek dequePeekLast
+void dequeueMergeSort(Deque* restrict deque, Comparator comparator);
+void* nullable dequeBinarySearch(const Deque* restrict deque, const void* restrict key, Comparator comparator);
 void dequeClear(Deque* restrict deque);
 void dequeDestroy(Deque* restrict deque);
