@@ -409,6 +409,8 @@ ushort transportReceive(const int socket, void* restrict const buffer, const ush
             else if (checkSetFlag(packet->flags, XPACKET_FLAG_NACK))
                 processNack(socket, peer, packet); // TODO: try to receive a packet until it's actual data packet and loop while packets are nacks or else nonzero (ignore)
             // TODO: else if (checkSetFlag(packet->flags, XPACKET_FLAG_RETRANSMITTED)) <process the retransmittee prioritized regardless of its sequence - put to the outOfOrderBuffer and sort it then>; and also check retransmittees against duplication
+            // TODO: but how to know when a retransmitted packet is no longer needed? - ah, we're the ones who decide whether we need the retransmission in the first place, until it has come we just don't move forward, got it... but if the retransmitted comes after the original has already come (just with a delay), or vice versa - original after retransmitted?
+            // TODO: add counter of lastMaxSeqDelevered (to the outside) - if a duplicate is less - ignore it, otherwise it's not a duplicate
             else
                 processDataPacket(peer, packet);
         } else ; // nothing has been received, try buffered packets
