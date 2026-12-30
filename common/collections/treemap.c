@@ -23,12 +23,12 @@ struct Treemap {
     const Deallocator nullable deallocator;
     Node* nullable restrict root;
     int count;
-    bool iterating;
 };
 
 struct TreemapIterator {
     Treemap* restrict const map;
     int currentStackTop;
+    int depth;
     Node* nullable restrict stack[];
 };
 
@@ -39,7 +39,6 @@ Treemap* treemapCreate(const Deallocator nullable deallocator) {
     unconst(map->deallocator) = deallocator;
     map->root = nullptr;
     map->count = 0;
-    map->iterating = false;
     return map;
 }
 
@@ -110,7 +109,7 @@ static void setColorOf(Node* nullable restrict const node, const Color color) {
     if (node) node->color = color;
 }
 
-static Node* doCopy(const Node* nullable restrict const src, const Duplicator duplicator) {
+xdeprecated static Node* doCopy(const Node* nullable restrict const src, const Duplicator duplicator) {
     if (!src) return nullptr;
 
     Node* restrict const dst = malloc(sizeof *dst);
@@ -230,7 +229,7 @@ static void insertFixup(Treemap* restrict const map, Node* restrict nullable z) 
 }
 
 void* nullable treemapInsert(Treemap* restrict const map, const ulong key, void* restrict const value) {
-    assert(map->count < MAX_SIZE && !map->iterating);
+    assert(map->count < MAX_SIZE);
 
     Node* restrict x = map->root, * restrict y = nullptr;
 
@@ -353,8 +352,6 @@ static void deleteFixup(Treemap* restrict const map, Node* restrict nullable x) 
 }
 
 void treemapRemove(Treemap* restrict const map, const ulong key) {
-    assert(!map->iterating);
-
     Node* restrict const found = searchKey(map, key);
     if (!found)
         return;
@@ -397,6 +394,7 @@ static void iteratePutLeftChildrenIntoStack(TreemapIterator* restrict const iter
     while (node) {
         assert(iterator->currentStackTop + 1 <= iterator->map->count);
         iterator->stack[++iterator->currentStackTop] = node;
+        iterator->depth++; // TODO: test this
         node = node->left;
     }
 }
@@ -407,18 +405,15 @@ static void clearIteratorStack(TreemapIterator* restrict const iterator) {
 
 #undef treemapIterateBegin
 void treemapIterateBegin(Treemap* restrict const map, TreemapIterator* restrict const iterator) {
-    assert(!map->iterating);
-    map->iterating = true;
-
     unconst(iterator->map) = map;
     iterator->currentStackTop = -1;
+    iterator->depth = 0;
     clearIteratorStack(iterator);
 
     iteratePutLeftChildrenIntoStack(iterator, map->root);
 }
 
 static Node* nullable iterate(TreemapIterator* restrict const iterator) {
-    assert(iterator->map->iterating);
     if (iterator->currentStackTop < 0) return nullptr;
 
     Node* restrict const node = iterator->stack[iterator->currentStackTop--];
@@ -429,22 +424,24 @@ static Node* nullable iterate(TreemapIterator* restrict const iterator) {
     return node;
 }
 
-void* nullable treemapIterate(TreemapIterator* restrict const iterator) {
+void* nullable treemapIterate(TreemapIterator* restrict const iterator, TreemapNodeInfo* nullable restrict const nodeInfo) {
     const Node* restrict const node = iterate(iterator);
+    if (nodeInfo) {
+        nodeInfo->depth = iterator->depth;
+        nodeInfo->leftOrRight = leftOf(parentOf(node)) == node;
+        nodeInfo->redOrBlack = node->color == COLOR_RED;
+    }
     return node ? node->value : nullptr;
 }
 
 void treemapIterateEnd(TreemapIterator* restrict const iterator) {
-    assert(iterator->map->iterating);
-    iterator->map->iterating = false;
-
+    unconst(iterator->map) = nullptr;
     iterator->currentStackTop = -1;
+    iterator->depth = 0;
     clearIteratorStack(iterator);
 }
 
 void treemapDestroy(Treemap* restrict const map) {
-    assert(!map->iterating);
-
     TreemapIterator* restrict const iterator = xalloca2(iteratorSize(map));
     treemapIterateBegin(map, iterator);
 

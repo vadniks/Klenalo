@@ -10,6 +10,7 @@
 
 typedef struct Treemap Treemap;
 typedef struct TreemapIterator TreemapIterator;
+typedef struct {int depth; bool leftOrRight; bool redOrBlack;} TreemapNodeInfo;
 
 Treemap* treemapCreate(Deallocator nullable deallocator);
 int treemapCount(const Treemap* restrict map);
@@ -22,6 +23,6 @@ void* nullable treemapSearchMinOrMax(const Treemap* restrict map, bool minOrMax,
 void treemapRemove(Treemap* restrict map, ulong key);
 void treemapIterateBegin(Treemap* restrict map, TreemapIterator* restrict iterator);
 #define treemapIterateBegin(x, y) treemapIterateBegin(x, (y = xalloca2(treemapIteratorSize(x))))
-void* nullable treemapIterate(TreemapIterator* restrict iterator); // iterates in order, assumed readonly - don't do any write operations while iterating
+void* nullable treemapIterate(TreemapIterator* restrict iterator, TreemapNodeInfo* nullable restrict nodeInfo); // iterates in order, assumed readonly - don't do any write operations while iterating
 void treemapIterateEnd(TreemapIterator* restrict iterator);
 void treemapDestroy(Treemap* restrict map); // destroys all the nodes inside as well (with the values if the deallocator is supplied)

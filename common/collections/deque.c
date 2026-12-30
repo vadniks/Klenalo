@@ -164,7 +164,7 @@ static void split(const Deque* restrict const source, Deque* restrict const left
     nodeTrySetNext(right->tail, nullptr);
 }
 
-static void doMergeSort(Deque* restrict const merged, Deque* restrict const left, Deque* restrict const right, const Comparator comparator) {
+static void mergeSort(Deque* restrict const merged, const Deque* restrict const left, const Deque* restrict const right, const Comparator comparator) {
     Node* restrict l = left->head, * restrict r = right->head;
 
     while (l && r) {
@@ -234,7 +234,7 @@ void dequeueMergeSort(Deque* restrict const deque, const Comparator comparator) 
     dequeueMergeSort(&right, comparator);
 
     Deque merged = {};
-    doMergeSort(&merged, &left, &right, comparator);
+    mergeSort(&merged, &left, &right, comparator);
 
     deque->head = merged.head;
     deque->tail = merged.tail;

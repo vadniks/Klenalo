@@ -194,7 +194,7 @@ unsigned transportUpdateInternals(const int socket) {
     TreemapIterator* restrict iterator;
     treemapIterateBegin(gPeers, iterator);
     Peer* restrict peer;
-    while ((peer = treemapIterate(iterator))) {
+    while ((peer = treemapIterate(iterator, nullptr))) {
         reorderBufferedPackets(peer);
         checkOnMissingPackets(socket, peer, timestamp);
 

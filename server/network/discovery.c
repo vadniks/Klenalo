@@ -90,7 +90,7 @@ static typed(Vector*, Interface* restrict) queryInterfaces() {
     TreemapIterator* restrict iterator;
     treemapIterateBegin(interfacesMap, iterator);
     Interface* restrict interface;
-    while ((interface = treemapIterate(iterator)))
+    while ((interface = treemapIterate(iterator, nullptr)))
         vectorAddBack(interfacesVector, interface);
     treemapIterateEnd(iterator);
 
