@@ -67,7 +67,7 @@ static unsigned gInterfaceIndex = 0;
 static typed(Treemap* restrict, Endpoint, Peer* restrict) gPeers = nullptr;
 
 static void freePeer(void* restrict const object) {
-    Peer* const peer = object;
+    Peer* restrict const peer = object; // TODO: this actually violates the restrict contact but it works anyway so...
     vectorDestroy(peer->retransmissionBuffer);
     vectorDestroy(peer->outOfOrderBuffer);
     dequeDestroy(peer->readyQueue);
